@@ -5,6 +5,7 @@
 // the tap, so a correct tap read as no navigation. The case below at depth two is
 // that run; the depth-one case is the one that always worked, and the replace case
 // is why depth alone is not enough either.
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../.github/ci/shots_test.dart' as walker;
@@ -46,6 +47,25 @@ void main() {
     // the walker records a named gap - and never as arrival, or a tap that never
     // moved would pass its own check and the missing frame would go unreported.
     check('no pages', walker.arrivalReason(null, null), null);
+  });
+
+  testWidgets('a Navigator 1.0 push arrives, where the pages API is empty', (t) async {
+    // The shape the predicate could not see: MaterialApp with a home route, so
+    // widget.pages stays empty however deep the stack goes. stackTop returned null,
+    // null reads as unmeasured, and a tap that had worked was recorded as a gap -
+    // which is how a capture lost two screens and blamed the app for them.
+    final nav = GlobalKey<NavigatorState>();
+    await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const Text('home')));
+    final before = walker.stackTop(t);
+    nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Text('detail')));
+    await t.pumpAndSettle();
+    final after = walker.stackTop(t);
+    // ignore: avoid_print
+    print('navigator 1.0 push: before=$before after=$after '
+        'reason=${walker.arrivalReason(before, after)}');
+    expect(before, isNotNull, reason: 'the stack must be readable on a Navigator 1.0 app');
+    expect(after, isNotNull, reason: 'a pushed route must be readable too');
+    expect(walker.arrivalReason(before, after), isNotNull, reason: 'the push arrived');
   });
 
   test('an unmeasured navigator does not arrive', () {
