@@ -8,6 +8,13 @@
 # comes from its pixels. Those are cases here, next to the ones that must be
 # refused, so the next defect shows up in seconds instead of in a 20-minute run.
 #
+# The fleet this guard serves, measured rather than assumed: two shapes of navigator
+# (a pages-based one, and a Navigator 1.0 one whose widget.pages is empty however deep
+# the stack goes) and two shapes of walker (one that names a screen where it taps, one
+# that declares its screens in a table and taps them by reference). A predicate proven
+# on one shape broke the other twice in a single night, so every case below names the
+# shape it covers, and a port to a new app starts by adding the shape it does not have.
+#
 # On macOS sips is real. Elsewhere the rig puts a stand-in on PATH built from
 # ImageMagick, because the gate only asks sips for a pixel size and a 16x16
 # downscale. A green rig is not a green gate: this exercises the contract, the
@@ -194,6 +201,21 @@ base_phone gap_no_reason; echo '- cta#0' >> "$D/manifest"; finish_set
 table phone main tab1 scroll detail; baseline main tab1 scroll detail
 walker_table main tab1 scroll detail cta
 run 1 "without a reason"
+
+# A paywall gap: the reason exists because it was chosen - the app links to a plans
+# page we do not ship - so the manifest says paywall and not no-arrival, which would
+# tell the next reader the tap failed.
+base_phone paywall_gap; echo '- pro#0 not-applicable:paywall' >> "$D/manifest"; finish_set
+table phone main tab1 scroll detail; baseline main tab1 scroll detail
+walker_table main tab1 scroll detail pro
+run 0 "capture sets verified"
+
+# A reason nobody chose is refused. The vocabulary is closed on purpose: an open one
+# turns every misspelling into a gap the guard silently accepts.
+base_phone unknown_reason; echo '- pro#0 not-applicable:because' >> "$D/manifest"; finish_set
+table phone main tab1 scroll detail; baseline main tab1 scroll detail
+walker_table main tab1 scroll detail pro
+run 1 "does not know"
 
 # Frames that are not images: nothing can be downscaled, so nothing was compared.
 base_phone unreadable_frames

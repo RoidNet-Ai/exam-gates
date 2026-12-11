@@ -194,7 +194,13 @@ fi
 # Only reasons this guard knows are accepted, a screen cannot be both
 # photographed and marked not applicable, and a required screen that is missing
 # has to carry one of these lines or the capture is incomplete.
-NA_REASONS="no-scroll-extent no-arrival"
+# The reasons this guard accepts, and only these: the vocabulary is closed so that
+# every gap in a manifest is one somebody chose. no-scroll-extent - the content fits,
+# so there is no second frame; no-arrival - the tap was made and the stack did not
+# change; paywall - the surface is a plans page we deliberately do not ship, which is
+# not the same as a tap that failed and must not be recorded as one;
+# no-unlocked-lesson - the lesson screen needs progress this capture does not have.
+NA_REASONS="no-scroll-extent no-arrival paywall no-unlocked-lesson"
 NA_IDS=$(awk '$1=="-" {print $2}' "$MANIFEST" | cut -d'#' -f1 | grep . | sort -u)
 if awk '$1=="-"' "$MANIFEST" | grep -qv ' not-applicable:'; then
   die "a manifest line marks a screen not applicable without a reason; it must read: - <id>#0 not-applicable:<why>"
