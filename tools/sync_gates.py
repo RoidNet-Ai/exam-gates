@@ -79,6 +79,12 @@ def canonical_head(path):
 
 
 def read_pin(repo):
+    """The pinned canonical commit, or None when there is not a usable one.
+
+    Missing and malformed are different from each other and from "in step": a pin file
+    that cannot be read must never read as a repo that matches canonical, so both
+    callers treat None as a hard stop rather than a default.
+    """
     path = os.path.join(repo, PIN)
     if not os.path.exists(path):
         return None
@@ -86,8 +92,20 @@ def read_pin(repo):
         for line in fh:
             line = line.strip()
             if line.startswith('commit:'):
-                return line.split(':', 1)[1].strip() or None
+                sha = line.split(':', 1)[1].strip()
+                if len(sha) >= 7 and all(c in '0123456789abcdef' for c in sha):
+                    return sha
+                return None
     return None
+
+
+def pin_exists_in(canonical, sha):
+    try:
+        out = subprocess.run(['git', '-C', canonical, 'cat-file', '-e', sha + '^{commit}'],
+                             capture_output=True, text=True)
+    except (FileNotFoundError, OSError):
+        return False
+    return out.returncode == 0
 
 
 def write_pin(repo, sha):
@@ -115,18 +133,28 @@ def main(argv=None):
     ap.add_argument('mode', choices=['check', 'sync', 'drift'])
     ap.add_argument('--repo', required=True, help='path to the app repo')
     ap.add_argument('--canonical', default=ROOT, help='path to the canonical copies')
+    ap.add_argument('--require-pin', action='store_true',
+                    help='fail when the repo has no readable pin (the Gates leg uses this)')
     a = ap.parse_args(argv)
 
     pin = read_pin(a.repo)
     head = canonical_head(a.canonical)
 
     if a.mode == 'drift':
+        # Exit codes mean one thing each, so a caller can tell a repo that is behind
+        # from a question that could not be answered: 0 in step, 1 behind,
+        # 2 could not determine. A pin that cannot be read is never "in step".
         if not pin:
-            print('no pin at %s; this repo has never been synced from canonical' % PIN)
-            return 1
+            print('could not determine: no readable pin at %s; this repo has never been '
+                  'synced, or its pin is malformed' % PIN)
+            return 2
         if not head:
-            print('cannot read the canonical commit at %s' % a.canonical)
-            return 1
+            print('could not determine: cannot read the canonical commit at %s' % a.canonical)
+            return 2
+        if not pin_exists_in(a.canonical, pin):
+            print('could not determine: the pinned commit %s is not in canonical here; '
+                  'a shallow or partial checkout cannot answer this' % pin[:12])
+            return 2
         if pin == head:
             print('in step: pinned %s, canonical %s' % (pin[:12], head[:12]))
             return 0
@@ -136,6 +164,10 @@ def main(argv=None):
         return 1
 
     print('pin: %s' % (pin[:12] if pin else 'none yet'))
+    if a.require_pin and not pin:
+        print('FAIL: no readable pin at %s, so this repo cannot be compared against the '
+              'shape it was built on. Run sync to write one.' % PIN)
+        return 1
     if pin and head and pin != head:
         # Not a failure: the Gates leg checks out the pinned commit, so a checkout of
         # main here is a local or manual run. Say it, because comparing against the

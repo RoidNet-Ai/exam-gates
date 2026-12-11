@@ -1,0 +1,64 @@
+name: Canary
+
+# The shared walker test is installed into four repos by sync, and until Dec 11 nothing
+# ran it before they took it: a revision of test/walker_stack_test.dart that failed its
+# own navigator case reached all four in about forty minutes, and the red that followed
+# was reported as four app regressions. This job is the missing step - canonical's copy
+# of the shared test, run against one app that carries the current shape, before any
+# repo syncs it.
+#
+# The canary app is pinned by commit on purpose: a moving app must not make the
+# canonical look broken. kpssales is the canary because it carries both the walker and
+# the shared test, and its walker is the tap-driven shape the fleet mostly uses.
+#
+# Exit codes: 0 the shared test passes against the canary; 1 the canonical test is
+# wrong; 2 the canary no longer carries the shared shape, which is a canary problem and
+# is reported as one.
+on:
+  push:
+    paths:
+      - 'tools/dart/walker_stack_test.dart'
+      - 'tools/dart/walker_arrival.dart'
+      - 'tools/dart/text_direction.dart'
+      - '.github/workflows/canary.yml'
+  workflow_dispatch:
+
+jobs:
+  shared_test:
+    name: shared walker test against the canary app
+    runs-on: ubuntu-latest
+    env:
+      CANARY_REPO: RoidNet-Ai/kpssales
+      CANARY_SHA: ecdbe034508533f8be78e09c0fb2ef79d7dcf0c3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CANARY_REPO }}
+          ref: ${{ env.CANARY_SHA }}
+          path: canary
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+      - name: Install canonical's shared test into the canary
+        run: cp tools/dart/walker_stack_test.dart canary/test/walker_stack_test.dart
+      - name: Run it
+        run: |
+          cd canary
+          flutter pub get
+          set +e
+          out=$(flutter test test/walker_stack_test.dart 2>&1)
+          rc=$?
+          set -e
+          printf '%s\n' "$out"
+          if [ "$rc" -eq 0 ]; then
+            echo "canary: the shared test passes against $CANARY_REPO@$CANARY_SHA"
+            exit 0
+          fi
+          if printf '%s' "$out" | grep -qE "isn't defined|Undefined name|Couldn't resolve|Compilation failed|Error: Not found"; then
+            echo "::error::the canary $CANARY_REPO@$CANARY_SHA no longer carries the shape this test expects; that is a canary problem, not a canonical one"
+            exit 2
+          fi
+          echo "::error::the shared test fails against the canary $CANARY_REPO@$CANARY_SHA; the canonical test is wrong and no repo should sync it"
+          exit 1
