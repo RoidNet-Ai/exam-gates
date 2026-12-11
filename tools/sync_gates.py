@@ -62,22 +62,28 @@ def main(argv=None):
                     os.makedirs(d)
                 with open(c, 'rb') as src, open(r, 'wb') as dst:
                     dst.write(src.read())
-                print('%-26s wrote canonical %s (repo had no copy)'
-                      % (rel, md5(c)))
+                print('%-26s wrote canonical %s to %s (repo had no copy)'
+                      % (rel, md5(c), repo_rel))
                 continue
-            print('MISSING in repo %s' % rel)
+            # Name both paths. check used to print only the canonical source path,
+            # so it said tools/dart/walker_stack_test.dart MISSING while the file it
+            # wanted was test/walker_stack_test.dart, and the reader went looking in a
+            # directory that never holds it.
+            print('%-26s MISSING in repo %s (canonical source %s)'
+                  % (rel, repo_rel, rel))
             bad += 1
             continue
         cm, rm = md5(c), md5(r)
         if a.mode == 'check':
-            print('%-26s canonical %s  repo %s  %s'
-                  % (rel, cm, rm, 'same' if cm == rm else 'DIVERGED'))
+            print('%-26s %s  canonical %s  repo %s  %s'
+                  % (rel, repo_rel, cm, rm, 'same' if cm == rm else 'DIVERGED'))
             if cm != rm:
                 bad += 1
         elif cm != rm:
             with open(c, 'rb') as src, open(r, 'wb') as dst:
                 dst.write(src.read())
-            print('%-26s wrote canonical %s over repo %s' % (rel, cm, rm))
+            print('%-26s wrote canonical %s over repo %s in %s'
+                  % (rel, cm, rm, repo_rel))
         else:
             print('%-26s already canonical %s' % (rel, cm))
     if bad:
