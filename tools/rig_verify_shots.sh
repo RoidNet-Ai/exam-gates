@@ -252,6 +252,15 @@ table phone main tab1 scroll detail; baseline main tab1 scroll detail
 walker_table main tab1 scroll detail pro
 run 0 "capture sets verified"
 
+# A surface the app draws on another id's screen, recorded as such instead of being
+# photographed a second time. This is what the walker writes when its own marker says
+# the screen it just reached is the one it already has; the guard accepts it, and the
+# rig has it next to unknown_reason so the vocabulary stays closed but not too small.
+base_phone one_surface_gap; echo '- answer#0 not-applicable:one-surface' >> "$D/manifest"; finish_set
+table phone main tab1 scroll detail; baseline main tab1 scroll detail
+walker_table main tab1 scroll detail answer
+run 0 "capture sets verified"
+
 # A reason nobody chose is refused. The vocabulary is closed on purpose: an open one
 # turns every misspelling into a gap the guard silently accepts.
 base_phone unknown_reason; echo '- pro#0 not-applicable:because' >> "$D/manifest"; finish_set

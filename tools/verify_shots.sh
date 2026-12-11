@@ -74,7 +74,11 @@ WRITE_TABLE=${WRITE_TABLE:-0}
 # a regression. Optional ones depend on what the screen offers (a call-to-action
 # button, a middle row, an answer step), so they may come and go between runs and
 # are never on their own a reason to refuse a run.
-REQUIRED_IDS=${REQUIRED_IDS:-"main tab scroll"}
+# scroll is not here: the scrolled state is the screen main already is, so it stopped
+# being a surface and became a check inside the walker (the drag must move the offset
+# by more than noise). A set that shipped it was padding, and the marker guard refuses
+# two ids on one screen anyway.
+REQUIRED_IDS=${REQUIRED_IDS:-"main tab"}
 OPTIONAL_IDS=${OPTIONAL_IDS:-"cta detail answer"}
 is_optional() { case " $OPTIONAL_IDS " in *" $1 "*) return 0 ;; esac; return 1; }
 
@@ -199,8 +203,10 @@ fi
 # so there is no second frame; no-arrival - the tap was made and the stack did not
 # change; paywall - the surface is a plans page we deliberately do not ship, which is
 # not the same as a tap that failed and must not be recorded as one;
-# no-unlocked-lesson - the lesson screen needs progress this capture does not have.
-NA_REASONS="no-scroll-extent no-arrival paywall no-unlocked-lesson"
+# no-unlocked-lesson - the lesson screen needs progress this capture does not have;
+# one-surface - the app draws this id on the same screen as another id, so there is no
+# second surface to photograph and claiming one would be padding.
+NA_REASONS="no-scroll-extent no-arrival paywall no-unlocked-lesson one-surface"
 NA_IDS=$(awk '$1=="-" {print $2}' "$MANIFEST" | cut -d'#' -f1 | grep . | sort -u)
 if awk '$1=="-"' "$MANIFEST" | grep -qv ' not-applicable:'; then
   die "a manifest line marks a screen not applicable without a reason; it must read: - <id>#0 not-applicable:<why>"
