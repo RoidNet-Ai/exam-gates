@@ -813,10 +813,18 @@ def _g10_behaviour(app):
         # the scrolled state is the screen main already is, and the walker checks that
         # the drag moved the offset - so the vocabulary is pinned here and a guard that
         # drifts back fails the rig rather than reshaping it.
-        if REQ != ['main', 'tab'] or OPT != ['cta', 'detail', 'answer']:
-            problems.append('the contract reads REQUIRED_IDS=%r OPTIONAL_IDS=%r; it is '
-                            'main tab and cta detail answer, with scroll retired'
-                            % (REQ, OPT))
+        # An app's vocabulary is its own - ehliyetsinav requires thirteen surfaces and
+        # that is correct for it - so the pin is on the contract's shape rather than on
+        # one app's list: scroll is retired and must not come back, and every app
+        # requires main and tab. Anything else is the app's business.
+        if 'scroll' in REQ or 'scroll' in OPT:
+            problems.append('scroll is back in the surface vocabulary (REQUIRED_IDS=%r '
+                            'OPTIONAL_IDS=%r); it stopped being a surface at 9ecd72b2 - '
+                            'the scrolled state is the screen main already is, and the '
+                            'walker checks that the drag moved the offset' % (REQ, OPT))
+        if 'main' not in REQ or 'tab' not in REQ:
+            problems.append('the contract requires neither main nor tab: REQUIRED_IDS=%r; '
+                            'every app in this fleet has both' % (REQ,))
         CODES = {0: 'verified', 1: 'refused', 2: 'unmeasured'}
         for what, code, want in cases:
             if code != want:
