@@ -104,7 +104,9 @@ base_phone() {
   frame "$D/shots/tab1.png"   727 1580 '#204060' tab1
   frame "$D/shots/scroll.png" 727 1580 '#305080' scroll
   frame "$D/shots/detail.png" 727 1580 '#4060a0' detail
-  : > "$D/manifest"
+  # The manifest names its device kind: inference guesses, and the guess decides
+  # which table rows the frames are filed under.
+  echo "# kind: phone" > "$D/manifest"
   for id in main tab1 scroll detail; do echo "$id.png $id#0 marker=$id" >> "$D/manifest"; done
 }
 # table <kind> <ids...> and baseline <ids...>, both from the frames' own hashes
@@ -146,6 +148,15 @@ table phone main tab1 scroll; baseline main tab1 scroll
 walker_shot main tab1 scroll detail
 run 0 "capture sets verified" WRITE_TABLE=1 OPTIONAL_IDS="cta answer"
 
+# A manifest with no device kind. The gate must refuse rather than infer the kind
+# from the frame size: an inferred kind files the rows under a device the walker
+# never claimed, and the next run compares a phone set against an iPad table.
+base_phone no_kind_in_manifest; finish_set
+awk '!/^# kind:/' "$D/shots/manifest.txt" > "$D/m3" && mv "$D/m3" "$D/shots/manifest.txt"
+table phone main tab1 scroll; baseline main tab1 scroll
+walker_shot main tab1 scroll
+run 1 "does not name its device kind"
+
 # A manifest that names a gap on purpose, with the write on: the writer must skip
 # the gap line instead of reporting it as a frame it dropped.
 base_phone named_gap_write; echo '- cta#0 not-applicable:no-scroll-extent' >> "$D/manifest"; finish_set
@@ -167,7 +178,7 @@ run 0 "capture sets verified" MIN_SHOTS=3 MIN_DISTINCT=3 MIN_SCREENS=3
 CASE=pad_from_pixels; D=$W/$CASE; mkdir -p "$D/shots"
 frame "$D/shots/main.png" 928 1238 '#102030' main; frame "$D/shots/tab1.png" 928 1238 '#204060' tab1
 frame "$D/shots/scroll.png" 928 1238 '#305080' scroll; frame "$D/shots/detail.png" 928 1238 '#4060a0' detail
-: > "$D/manifest"; for id in main tab1 scroll detail; do echo "$id.png $id#0 marker=$id" >> "$D/manifest"; done
+echo "# kind: pad" > "$D/manifest"; for id in main tab1 scroll detail; do echo "$id.png $id#0 marker=$id" >> "$D/manifest"; done
 echo '- cta#0 not-applicable:no-scroll-extent' >> "$D/manifest"; finish_set
 table pad main tab1 scroll detail; baseline main tab1 scroll detail
 walker_table main tab1 scroll detail
@@ -189,7 +200,7 @@ run 0 "capture sets verified"
 base_phone one_screen_three_ids
 frame "$D/shots/answer.png" 727 1580 '#5070c0' answer
 frame "$D/shots/mock.png"   727 1580 '#60a0d0' mock
-{ echo 'main.png main#0 marker=Home'
+{ echo '# kind: phone'; echo 'main.png main#0 marker=Home'
   echo 'tab1.png tab1#0 marker=Settings'
   echo 'scroll.png scroll#0 marker=Home scrolled'
   echo 'detail.png detail#0 marker=Timed mock exam'
@@ -205,7 +216,7 @@ run 1 "are one screen" MIN_SHOTS=4 MIN_DISTINCT=4 MIN_SCREENS=4 OPTIONAL_IDS="ct
 base_phone distinct_markers_with_spaces
 frame "$D/shots/answer.png" 727 1580 '#5070c0' answer
 frame "$D/shots/mock.png"   727 1580 '#60a0d0' mock
-{ echo 'main.png main#0 marker=Home'
+{ echo '# kind: phone'; echo 'main.png main#0 marker=Home'
   echo 'tab1.png tab1#0 marker=Settings'
   echo 'scroll.png scroll#0 marker=Home scrolled'
   echo 'detail.png detail#0 marker=Quick practice'

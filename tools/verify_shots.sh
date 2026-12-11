@@ -186,11 +186,16 @@ esac
 # as bad as the wildcard it replaces.
 LEGACY_ROWS=$(grep -v '^#' "$VOCAB" 2>/dev/null | awk 'NF && NF<3' | wc -l | tr -d ' ')
 [ "${LEGACY_ROWS:-0}" -eq 0 ] || warn "$LEGACY_ROWS row(s) in $VOCAB name no device kind and are ignored: a row without a kind cannot be matched. Empty the table and let a WRITE_TABLE=1 run write it."
+# Frames that cannot be read have no size, so nothing below can match them to a kind.
+[ -n "$PIXELS" ] || die "the frames in this set could not be downscaled, so neither their size nor their pixels could be read"
 KIND_IN_MANIFEST=$(sed -n 's/^# *kind: *//p' "$MANIFEST" | head -1)
 if [ -n "$KIND_IN_MANIFEST" ]; then
   [ "$KIND_IN_MANIFEST" = "$KIND" ] || die "the manifest says kind $KIND_IN_MANIFEST and its frames are $PIXELS ($KIND); the walker and the pixels disagree"
 else
-  warn "the manifest does not name its device kind; using the frames' own size, $PIXELS -> $KIND"
+  # A verifier that infers the device from the frame size answers a question nobody
+  # asked and looks like an answer, and it guesses wrong the first time a capture
+  # runs at an unexpected size - which then files the rows under the wrong kind.
+  die "the manifest does not name its device kind (no '# kind: phone|pad' line), so this set cannot be matched to a table row. The walker writes that line; a capture from before it did has to be re-taken."
 fi
 
 # A screen this device's layout cannot honestly produce is recorded in the
