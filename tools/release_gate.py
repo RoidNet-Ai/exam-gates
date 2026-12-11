@@ -483,6 +483,12 @@ def _g10_behaviour(app):
     # A translated capture is not the English capture: different text, mirrored
     # layout. The fixture keeps them apart on purpose, which is what the old
     # id-to-hash check got wrong.
+    def marker_of(sid):
+        # One marker per screen, the way the walker reads it off the widget tree: two
+        # ids photographed on one screen carry the same marker and are refused, two
+        # screens carry different ones. The rig has a case for each.
+        return 'title:' + sid
+
     def fixture(root, labels=None, base_pkg='com.example.probe', live=0,
                 extra_line=None, lang='ar', write_table=True, extra_frame=None,
                 extra_table_id=None, occ=None):
@@ -491,15 +497,24 @@ def _g10_behaviour(app):
         for i, sid in enumerate(FRAMES, 1):
             with open(os.path.join(shots, '%02d.png' % i), 'wb') as fh:
                 fh.write(('%s-frame-%s' % (lang, sid)).encode())
+        # The manifest rows look like the walker's own: the frame's path, the id, its
+        # occurrence number, and the marker the walker read off the screen. The guard
+        # resolves a row's path against the manifest's directory, so the path here is
+        # absolute - a fixture that wrote "shots/01.png" asked the guard to look for
+        # shots/shots/01.png and every case died before its assertion.
         rows = []
         for i, sid in enumerate(FRAMES, 1):
             claim = labels[i - 1] if labels else sid
             n = occ[i - 1] if occ else 1
-            rows.append('shots/%02d.png %s#%d' % (i, claim, n))
+            rows.append('%s %s#%d marker=%s'
+                        % (os.path.join(shots, '%02d.png' % i), claim, n,
+                           marker_of(claim)))
         if extra_frame:
             with open(os.path.join(shots, '%02d.png' % (len(FRAMES) + 1)), 'wb') as fh:
                 fh.write(b'extra-frame')
-            rows.append('shots/%02d.png %s#2' % (len(FRAMES) + 1, extra_frame))
+            rows.append('%s %s#2 marker=%s'
+                        % (os.path.join(shots, '%02d.png' % (len(FRAMES) + 1)),
+                           extra_frame, marker_of(extra_frame)))
         if extra_line:
             rows.append(extra_line)
         with open(os.path.join(shots, 'manifest.txt'), 'w') as fh:
@@ -585,7 +600,8 @@ def _g10_behaviour(app):
             for i, sid in enumerate(ids, 1):
                 with open(os.path.join(shots, '%02d.png' % i), 'wb') as fh:
                     fh.write(('en-frame-' + sid).encode())
-                rows.append('shots/%02d.png %s#1' % (i, sid))
+                rows.append('%s %s#1 marker=%s'
+                            % (os.path.join(shots, '%02d.png' % i), sid, marker_of(sid)))
             for sid in (na or []):
                 rows.append('- %s#0 not-applicable:no-scroll-extent' % sid)
             with open(os.path.join(shots, 'manifest.txt'), 'w') as fh:
@@ -786,11 +802,27 @@ def _g10_behaviour(app):
                 problems.append('the refusal for two ids sharing one image named fewer than two '
                                 'ids: %r' % tail)
 
+        # The guard's three codes mean three different things - 0 verified, 1 refused,
+        # 2 unmeasured - so every case asserts its own code exactly. Comparing "0" with
+        # "not 0" flattens 2 into 1, and a guard that stops comparing would then look
+        # identical to one that refuses.
+        # The contract itself, pinned. Every fixture above is derived from the guard's
+        # own REQUIRED_IDS and OPTIONAL_IDS, which is what makes the rig blind to a
+        # contract change: a guard that quietly re-added a retired surface would simply
+        # be handed that surface and pass. scroll stopped being a surface at 9ecd72b2 -
+        # the scrolled state is the screen main already is, and the walker checks that
+        # the drag moved the offset - so the vocabulary is pinned here and a guard that
+        # drifts back fails the rig rather than reshaping it.
+        if REQ != ['main', 'tab'] or OPT != ['cta', 'detail', 'answer']:
+            problems.append('the contract reads REQUIRED_IDS=%r OPTIONAL_IDS=%r; it is '
+                            'main tab and cta detail answer, with scroll retired'
+                            % (REQ, OPT))
+        CODES = {0: 'verified', 1: 'refused', 2: 'unmeasured'}
         for what, code, want in cases:
-            if want == 0 and code != 0:
-                problems.append('the guard refused %s, which it should pass' % what)
-            if want != 0 and code == 0:
-                problems.append('the guard passed %s, which it must refuse' % what)
+            if code != want:
+                problems.append('%s returned %d (%s), and the case asserts %d (%s)'
+                                % (what, code, CODES.get(code, 'unknown'),
+                                   want, CODES.get(want, 'unknown')))
 
         # The rig has to be able to fail. Three doctors, each a mutation of the guard
         # under test that deletes one rule the rig claims to prove; each doctor must
