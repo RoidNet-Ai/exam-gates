@@ -1,4 +1,27 @@
-// The arrival rule, as the walker in every exam-prep repo must carry it.
+// What a capture step asserts, and the arrival rule inside it.
+//
+// THE RULE A NEW STEP STARTS FROM: a step asserts the observable the user would
+// notice, and navigation is one such observable rather than the default. This came
+// from learnarabic, where the quiz is not a route at all: tapping it sets a field and
+// the lesson page swaps its own body (lib/features/lesson/lesson_page.dart:26, :140,
+// :231), so the stack stays at depth two with the same page on top. A step written as
+// "did a route appear" cannot see that screen, and no amount of work on the route
+// predicate makes it visible. Two captures went on the predicate before the app code
+// was read.
+//
+// So a step names its observable before it taps, and the log names the one that fired:
+//   - the stack top changed          arrivalReason(before, after), the route case
+//   - a named screen marker appeared the in-place case; the marker is the app's own
+//                                    text for the screen and must be absent before the
+//                                    tap, so a screen that already carried one cannot
+//                                    pass as arrival (learnarabic: the quiz counter,
+//                                    counterText, lib/core/l10n/strings.dart:463)
+//   - the frame is new               always required in addition
+// A step that can show none of them is a gap or a throw, never a quiet nothing. When a
+// step is added, ask first what a user would see change, then whether this app
+// produces that change through a route or in place.
+//
+// The arrival rule, as the walker in every exam-prep repo must carry it:
 //
 // This file is NOT distributed by sync_gates.py. The code below lives inside each
 // repo's own .github/ci/shots_test.dart, which carries that repo's pre-state work,

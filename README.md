@@ -33,9 +33,18 @@ with no shared source is one rule per repo that happens to agree today. This is 
   until that repo is synced. Land the canonical file and the syncs in the same window, or
   the leg goes red on a repo for a file it has never been given.
 
-## Two rules this repository now carries
+## Three rules this repository now carries
 
-Both cost a capture run to learn, and both were per-repo copies before they landed here.
+Each cost a capture run to learn, and all three were per-repo copies before they landed
+here.
+
+- **A step asserts the observable the user would notice.** Navigation is one such
+  observable, not the default. learnarabic's quiz is not a route: tapping it swaps the
+  lesson page's own body, so the stack never moves and a step written as "did a route
+  appear" cannot see the screen. Name the observable before the tap - the stack top, a
+  screen marker that was absent before, the frame being new - and log which one fired. A
+  step that can show none of them is a gap or a throw, never a quiet nothing. Two
+  captures were spent on the route predicate before anyone read the app code.
 
 - **Arrival is the top of the stack changing.** The depth grew, or the page on top is a
   different page: a replace keeps the depth and swaps the screen. It is never "depth plus
