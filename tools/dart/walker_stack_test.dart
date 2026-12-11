@@ -5,7 +5,7 @@
 // the tap, so a correct tap read as no navigation. The case below at depth two is
 // that run; the depth-one case is the one that always worked, and the replace case
 // is why depth alone is not enough either.
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../.github/ci/shots_test.dart' as walker;
@@ -50,14 +50,30 @@ void main() {
   });
 
   testWidgets('a Navigator 1.0 push arrives, where the pages API is empty', (t) async {
-    // The shape the predicate could not see: MaterialApp with a home route, so
-    // widget.pages stays empty however deep the stack goes. stackTop returned null,
-    // null reads as unmeasured, and a tap that had worked was recorded as a gap -
-    // which is how a capture lost two screens and blamed the app for them.
+    // The shape the predicate could not see: a plain Navigator, so widget.pages stays
+    // empty however deep the stack goes. stackTop returned null, null reads as
+    // unmeasured, and a tap that had worked was recorded as a gap - which is how a
+    // capture lost two screens and blamed the app for them.
+    //
+    // Built from widgets.dart rather than MaterialApp on purpose: this file is
+    // analyzed by every app's own `flutter analyze`, where a material import is a
+    // deprecation and a red build.
     final nav = GlobalKey<NavigatorState>();
-    await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const Text('home')));
+    Widget page(String label) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: Text(label),
+        );
+    await t.pumpWidget(Navigator(
+      key: nav,
+      onGenerateRoute: (settings) => PageRouteBuilder<void>(
+        settings: settings,
+        pageBuilder: (context, a1, a2) => page('home'),
+      ),
+    ));
     final before = walker.stackTop(t);
-    nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Text('detail')));
+    nav.currentState!.push(PageRouteBuilder<void>(
+      pageBuilder: (context, a1, a2) => page('detail'),
+    ));
     await t.pumpAndSettle();
     final after = walker.stackTop(t);
     // ignore: avoid_print
