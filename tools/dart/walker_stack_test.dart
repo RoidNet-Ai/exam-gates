@@ -70,6 +70,10 @@ void main() {
         pageBuilder: (context, a1, a2) => const Text('home', textDirection: TextDirection.ltr),
       ),
     ));
+    // Settle the first build before reading it: WidgetsApp loads its localizations
+    // asynchronously, and pushing a route into a tree that has not finished that load
+    // is what threw the framework assertion the canary reported.
+    await t.pumpAndSettle();
     final before = walker.stackTop(t);
     nav.currentState!.push(PageRouteBuilder<void>(
       pageBuilder: (context, a1, a2) =>
