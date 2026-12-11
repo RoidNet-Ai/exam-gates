@@ -61,6 +61,17 @@ here.
   skipped by the second assertion - a guard that fails a capture which correctly recorded
   a gap is a gate that cannot pass.
 
+## Fleet notes
+
+- **A generator that shuffles by a hash of the row id is invertible.** yds and
+  ykstytdeneme both shipped banks their own generator could not reproduce, because the
+  option order was permuted by a deterministic function of the row id and the content
+  modules were then edited by hand. The fix in both was the same: compute the inverse
+  (the correct option first, the distractors in the order that rotates back to the
+  shipped order), verify it forward and backward before writing anything, and require
+  `git diff` on the built files to be empty. In yds that was 540 rows, 0 mismatches in
+  both directions, and a rebuild that changed no byte.
+
 ## Use
 
     python3 tools/sync_gates.py check --repo ../yds
