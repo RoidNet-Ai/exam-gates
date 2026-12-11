@@ -15,6 +15,13 @@
 # on one shape broke the other twice in a single night, so every case below names the
 # shape it covers, and a port to a new app starts by adding the shape it does not have.
 #
+# The screen marker is a pair on purpose: the route without its hash, plus the screen's
+# own title. The title alone collapses two tabs that share one shell route, and the route
+# alone collapses three questions on one page into one screen. Each half is insufficient
+# and the pair is what names a screen. Do not simplify it to one of the two - the two
+# cases below (one_screen_three_ids and distinct_markers_with_spaces) are the pair that
+# fails if you do.
+#
 # On macOS sips is real. Elsewhere the rig puts a stand-in on PATH built from
 # ImageMagick, because the gate only asks sips for a pixel size and a 16x16
 # downscale. A green rig is not a green gate: this exercises the contract, the
