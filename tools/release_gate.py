@@ -791,6 +791,80 @@ def _g10_behaviour(app):
                 problems.append('the guard refused %s, which it should pass' % what)
             if want != 0 and code == 0:
                 problems.append('the guard passed %s, which it must refuse' % what)
+
+        # The rig has to be able to fail. Three doctors, each a mutation of the guard
+        # under test that deletes one rule the rig claims to prove; each doctor must
+        # flip exactly the case that rule protects. A rig that still passes a guard with
+        # the rule cut out is a rig that would pass anything, so a doctor that does not
+        # bite is reported as a problem rather than trusted.
+        def doctor(name, old, new):
+            if not old or old not in guard_src:
+                problems.append('doctor %s: the guard no longer carries the text this doctor '
+                                'removes, so the proof cannot run: %r' % (name, (old or '')[:70]))
+                return None
+            if old == new:
+                problems.append('doctor %s: the doctor would change nothing' % name)
+                return None
+            path = os.path.join(work, 'doctor-%s.sh' % name)
+            with open(path, 'w') as fh:
+                fh.write(guard_src.replace(old, new, 1))
+            return path
+
+        def run_doctor(script, root, shots, base, vocab, lang='ar', write_table=False):
+            env = dict(os.environ)
+            env['SCREENS_FILE'] = vocab
+            env['PATH'] = bin_dir + os.pathsep + env.get('PATH', '')
+            if write_table:
+                env['WRITE_TABLE'] = '1'
+            p = subprocess.run(['bash', script, shots, lang, base, 'com.example.probe'],
+                               cwd=root, env=env, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT)
+            return p.returncode
+
+        def guard_line(prefix):
+            return next((l for l in guard_src.split('\n') if l.startswith(prefix)), '')
+
+        # 1. The occurrence strip: with it removed, main#1 and main#2 become one screen
+        #    and the capture that names one screen twice must pass instead of failing.
+        dup_line = guard_line('DUP=')
+        root, shots, base, vocab = case('doctor_revisit', extra_frame=FRAMES[0])
+        d = doctor('occurrence', dup_line, dup_line.replace(" | cut -d'#' -f1", '', 1))
+        if d:
+            code = run_doctor(d, root, shots, base, vocab)
+            if code != 0:
+                problems.append('doctor occurrence: with the occurrence number no longer stripped '
+                                'the guard still refused a capture naming one screen twice (exit '
+                                '%d), so the case that proves the strip cannot fail' % code)
+
+        # 2. The fixture-hash scope: applied to every file instead of the committed ones,
+        #    the scratch table that must be left alone is refused.
+        root, shots, base, vocab = case('doctor_fixture_scratch')
+        os.makedirs(os.path.join(root, 'scratch'), exist_ok=True)
+        scratch_tbl = os.path.join(root, 'scratch', 'screens.txt')
+        with open(scratch_tbl, 'w') as fh:
+            fh.write(header())
+            for i, sid in enumerate(TABLE):
+                fh.write('%s %s %s\n' % (sid, fixture_hash if i == 0
+                                         else sha(('en-frame-' + sid).encode()), KIND))
+        d = doctor('fixture_scope',
+                   '[ "$(basename "$(dirname "$f")")" = "tool" ] || return 0', '')
+        if d:
+            code = run_doctor(d, root, shots, base, scratch_tbl)
+            if code == 0:
+                problems.append('doctor fixture_scope: with the fixture check applied to every '
+                                'file the guard still passed a scratch table carrying a fixture '
+                                'hash, so the case that proves the scope cannot fail')
+
+        # 3. The not-applicable rows: ignored, a surface the run did not photograph counts
+        #    as missing, and the capture that marked it with a known reason must be refused.
+        root, shots, base, vocab = english_case('doctor_na', FRAMES[:-1], TABLE, na=FRAMES[-1:])
+        d = doctor('na', guard_line('NA_IDS='), 'NA_IDS=""')
+        if d:
+            code = run_doctor(d, root, shots, base, vocab, lang='en')
+            if code == 0:
+                problems.append('doctor na: with not-applicable rows ignored the guard still '
+                                'passed a capture that did not photograph a required surface, so '
+                                'the case that proves the not-applicable path cannot fail')
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return problems
@@ -940,7 +1014,11 @@ def check_g10_capture(app):
              'tool/ is left alone. A complete set is judged on the contract rather than on a '
              'fixed count, and a set below the guard\'s distinct-image floor is refused naming '
              'that floor. A run where two different ids carry the same image is refused and both '
-             'ids are named')]
+             'ids are named. The rig itself is proved able to fail: three doctors, each a '
+             'mutation of this guard that deletes one rule, flip exactly the case that rule '
+             'protects - no occurrence strip passes a capture naming one screen twice, an '
+             'unscoped fixture check refuses a scratch table, and ignored not-applicable rows '
+             'refuse a capture that skipped a required surface')]
 
 
 def check_bank_content(app):
