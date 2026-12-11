@@ -33,6 +33,18 @@ FILES = [
 ]
 
 
+# Files an app repo keeps for itself. Listed here so the next person does not try to
+# spread them: sync never writes them and check never fails on them. Each entry says
+# why the file is local, because an unexplained exception is how a fleet rule quietly
+# becomes ten rules again.
+NOT_DISTRIBUTED = [
+    ('test/walker_app_cases_test.dart',
+     'cases for observables that exist only in that app: learnarabic asserts its quiz '
+     'counter, which no other repo has, and a byte sync of the fleet test would '
+     'otherwise delete them'),
+]
+
+
 def md5(path):
     with open(path, 'rb') as fh:
         return hashlib.md5(fh.read()).hexdigest()
@@ -86,6 +98,8 @@ def main(argv=None):
                   % (rel, cm, rm, repo_rel))
         else:
             print('%-26s already canonical %s' % (rel, cm))
+    for rel, why in NOT_DISTRIBUTED:
+        print('%-34s local, not distributed: %s' % (rel, why))
     if bad:
         print('FAIL: %d file(s) could not be brought to the canonical copy in %s'
               % (bad, a.canonical))

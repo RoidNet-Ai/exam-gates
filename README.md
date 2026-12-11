@@ -21,7 +21,10 @@ with no shared source is one rule per repo that happens to agree today. This is 
 - `tools/dart/walker_arrival.dart` - the arrival rule as the block a walker carries.
   Not distributed: the walker differs per repo, so the block is pasted in by content
   and the test above is what enforces it.
-- `tools/sync_gates.py` - `check` and `sync`.
+- `tools/sync_gates.py` - `check` and `sync`, plus the `NOT_DISTRIBUTED` list: files an
+  app keeps for itself, printed with the reason so nobody spreads them. learnarabic's
+  `test/walker_app_cases_test.dart` is the first entry, because its quiz counter is an
+  observable no other app has.
 
 ## Rules
 
