@@ -240,6 +240,53 @@ COUNT=$(echo "$IDS" | grep -c . || true)
 echo "distinct screens in the manifest: $COUNT"
 [ "$COUNT" -ge "$MIN_SCREENS" ] || die "the walker recorded $COUNT distinct screens; at least $MIN_SCREENS are required"
 
+# Distinct hashes are not distinct surfaces. Three questions on one mock-exam page
+# are three images, three hashes and one screen: the hash check passes a set that is
+# padding, and it passed dgsprep's whole set that way. So every photographed line
+# carries the screen's own marker - the route it is under, or the title it shows -
+# and two ids that resolve to one marker are refused, named, here.
+#
+# A line without a marker is refused rather than skipped: a guard that only checks
+# the markers it happens to find would pass every walker that never learned to write
+# one, which is the shape of a gate that cannot fail.
+MARKER_ROWS=$(awk '$1 != "-" && $1 !~ /^#/ && $1 !~ /(^|\/)live\// {
+    id = $2; sub(/#.*/, "", id); if (id == "") next
+    if (id ~ /^tab[0-9]+$/) id = "tab"
+    m = ""
+    for (i = 3; i <= NF; i++) {
+      if ($i ~ /^marker=/) {
+        # A title is more than one word - "Timed mock exam" - so the marker is every
+        # field from marker= to the end of the line, not just the first token. The
+        # rig correct-but-unusual case is what caught this: truncating to one word
+        # made "Home" and "Home scrolled" the same screen.
+        m = substr($i, 8)
+        for (j = i + 1; j <= NF; j++) m = m " " $j
+        break
+      }
+    }
+    if (m == "" || m == "-") print id "\t"; else print id "\t" m
+  }' "$MANIFEST" | sort -u)
+UNMARKED=$(printf '%s\n' "$MARKER_ROWS" | awk -F'\t' 'NF>0 && $1 != "" && $2 == "" {print $1}' | sort -u | tr '\n' ' ')
+if [ -n "${UNMARKED// /}" ]; then
+  die "no screen marker for:$UNMARKED. Every photographed line must read: <path> <id>#<n> marker=<the screen's own title or route>, so the guard can tell two ids on one screen from two screens. The walker writes it at capture time."
+fi
+DUPMARK=$(printf '%s\n' "$MARKER_ROWS" | awk -F'\t' 'NF>1 && $2 != "" {print $2}' | sort | uniq -d)
+if [ -n "$DUPMARK" ]; then
+  # Every duplicated screen is named in one failure, not just the first one found:
+  # a run that stops at the first group sends the walker back once per group, and
+  # dgsprep had two of them in one set.
+  # Not GROUPS: bash keeps the process group ids in that name, and an assignment
+  # to it is silently dropped - the message came out as the gid, 1000.
+  SAMESCREEN=""
+  while IFS= read -r m; do
+    [ -n "$m" ] || continue
+    ids=$(printf '%s\n' "$MARKER_ROWS" | awk -F'\t' -v m="$m" '$2 == m {print $1}' | sort -u | tr '\n' ' ')
+    SAMESCREEN="$SAMESCREEN${SAMESCREEN:+; }${ids% } on \"$m\""
+  done <<< "$DUPMARK"
+  die "screen ids that are one screen: $SAMESCREEN. Several ids on one screen is padding, not a set: the pixels differ only because the screen's own content does. Photograph a different surface, or record one as \"- <id>#0 not-applicable:<reason>\" and leave it out."
+fi
+echo "screen markers: $(printf '%s\n' "$MARKER_ROWS" | awk -F'\t' '$2 != "" {print $2}' | sort -u | grep -c . || true) distinct over $COUNT ids"
+
 # The contract is every surface this app's capture walks: the ids in the screen
 # table, plus the ones every walker reaches. Each is photographed or it is marked
 # not applicable with a reason the guard knows; a missed surface is named here

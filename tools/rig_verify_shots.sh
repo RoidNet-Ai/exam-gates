@@ -98,7 +98,7 @@ base_phone() {
   frame "$D/shots/scroll.png" 727 1580 '#305080' scroll
   frame "$D/shots/detail.png" 727 1580 '#4060a0' detail
   : > "$D/manifest"
-  for id in main tab1 scroll detail; do echo "$id.png $id#0" >> "$D/manifest"; done
+  for id in main tab1 scroll detail; do echo "$id.png $id#0 marker=$id" >> "$D/manifest"; done
 }
 # table <kind> <ids...> and baseline <ids...>, both from the frames' own hashes
 table() {
@@ -160,7 +160,7 @@ run 0 "capture sets verified" MIN_SHOTS=3 MIN_DISTINCT=3 MIN_SCREENS=3
 CASE=pad_from_pixels; D=$W/$CASE; mkdir -p "$D/shots"
 frame "$D/shots/main.png" 928 1238 '#102030' main; frame "$D/shots/tab1.png" 928 1238 '#204060' tab1
 frame "$D/shots/scroll.png" 928 1238 '#305080' scroll; frame "$D/shots/detail.png" 928 1238 '#4060a0' detail
-: > "$D/manifest"; for id in main tab1 scroll detail; do echo "$id.png $id#0" >> "$D/manifest"; done
+: > "$D/manifest"; for id in main tab1 scroll detail; do echo "$id.png $id#0 marker=$id" >> "$D/manifest"; done
 echo '- cta#0 not-applicable:no-scroll-extent' >> "$D/manifest"; finish_set
 table pad main tab1 scroll detail; baseline main tab1 scroll detail
 walker_table main tab1 scroll detail
@@ -169,15 +169,57 @@ run 0 "capture sets verified"
 # A content surface with no table row: its pixels carry what the app computed, so
 # the table cannot pin it and the run that reaches it is where it is recorded.
 base_phone content_no_row
-frame "$D/shots/answer.png" 727 1580 '#5070c0' answer; echo 'answer.png answer#0' >> "$D/manifest"; finish_set
+frame "$D/shots/answer.png" 727 1580 '#5070c0' answer; echo 'answer.png answer#0 marker=Results' >> "$D/manifest"; finish_set
 table phone main tab1 scroll detail; baseline main tab1 scroll detail
 walker_table main tab1 scroll detail answer
 run 0 "capture sets verified"
 
+# Several ids on one screen. The pixels differ because the screen's own content
+# differs - three questions on one mock page - so the hash check sees three distinct
+# images and passes a set that is one surface photographed three times. This is the
+# dgsprep set as it stands, reduced to a fixture: detail, answer and mock all on the
+# Timed mock exam page. The markers carry spaces, because a real title does.
+base_phone one_screen_three_ids
+frame "$D/shots/answer.png" 727 1580 '#5070c0' answer
+frame "$D/shots/mock.png"   727 1580 '#60a0d0' mock
+{ echo 'main.png main#0 marker=Home'
+  echo 'tab1.png tab1#0 marker=Settings'
+  echo 'scroll.png scroll#0 marker=Home scrolled'
+  echo 'detail.png detail#0 marker=Timed mock exam'
+  echo 'answer.png answer#0 marker=Timed mock exam'
+  echo 'mock.png mock#0 marker=Timed mock exam'; } > "$D/manifest"; finish_set
+table phone main tab1 scroll detail; baseline main tab1 scroll detail
+walker_table main tab1 scroll detail answer mock
+run 1 "are one screen" MIN_SHOTS=4 MIN_DISTINCT=4 MIN_SCREENS=4 OPTIONAL_IDS="cta answer mock"
+
+# The same six frames with a marker that really is different for each screen: the
+# correct-but-unusual half of the rule. A guard that refused a marker containing a
+# space, or one id that differs only by case, would fail this and pass nothing real.
+base_phone distinct_markers_with_spaces
+frame "$D/shots/answer.png" 727 1580 '#5070c0' answer
+frame "$D/shots/mock.png"   727 1580 '#60a0d0' mock
+{ echo 'main.png main#0 marker=Home'
+  echo 'tab1.png tab1#0 marker=Settings'
+  echo 'scroll.png scroll#0 marker=Home scrolled'
+  echo 'detail.png detail#0 marker=Quick practice'
+  echo 'answer.png answer#0 marker=Results'
+  echo 'mock.png mock#0 marker=Timed mock exam'; } > "$D/manifest"; finish_set
+table phone main tab1 scroll detail; baseline main tab1 scroll detail
+walker_table main tab1 scroll detail answer mock
+run 0 "capture sets verified" MIN_SHOTS=4 MIN_DISTINCT=4 MIN_SCREENS=4 OPTIONAL_IDS="cta answer mock"
+
+# A line with no marker at all. A guard that only checks the markers it finds passes
+# every walker that never learned to write one, so this must be refused, not skipped.
+base_phone missing_marker
+awk '$2=="detail#0"{print $1, $2; next}1' "$D/manifest" > "$D/m2" && mv "$D/m2" "$D/manifest"; finish_set
+table phone main tab1 scroll detail; baseline main tab1 scroll detail
+walker_table main tab1 scroll detail
+run 1 "no screen marker"
+
 # ---- must fail ----------------------------------------------------------------
 # An id the app does not capture.
 base_phone invented_id
-frame "$D/shots/bogus.png" 727 1580 '#6080e0' bogus; echo 'bogus.png bogus#0' >> "$D/manifest"; finish_set
+frame "$D/shots/bogus.png" 727 1580 '#6080e0' bogus; echo 'bogus.png bogus#0 marker=Nowhere' >> "$D/manifest"; finish_set
 table phone main tab1 scroll detail; baseline main tab1 scroll detail
 walker_table main tab1 scroll detail
 run 1 "does not capture"
@@ -191,7 +233,7 @@ run 1 "missed contract surface" MIN_SHOTS=3 MIN_DISTINCT=3 MIN_SCREENS=3
 # Two ids carrying one image: padding, which is what a set short by name looks like
 # when it is dressed up as a longer one.
 base_phone padded_set
-cp "$D/shots/detail.png" "$D/shots/cta.png"; echo 'cta.png cta#0' >> "$D/manifest"; finish_set
+cp "$D/shots/detail.png" "$D/shots/cta.png"; echo 'cta.png cta#0 marker=cta' >> "$D/manifest"; finish_set
 table phone main tab1 scroll detail; baseline main tab1 scroll detail
 walker_table main tab1 scroll detail cta
 run 1 "share one image"
