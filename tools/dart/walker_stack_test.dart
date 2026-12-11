@@ -63,11 +63,16 @@ void main() {
           textDirection: TextDirection.ltr,
           child: Text(label),
         );
-    await t.pumpWidget(Navigator(
-      key: nav,
-      onGenerateRoute: (settings) => PageRouteBuilder<void>(
-        settings: settings,
-        pageBuilder: (context, a1, a2) => page('home'),
+    // Directionality wraps the Navigator, not just the page: the Navigator's own
+    // Overlay reads it while it builds, so a page-level one is too late.
+    await t.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: Navigator(
+        key: nav,
+        onGenerateRoute: (settings) => PageRouteBuilder<void>(
+          settings: settings,
+          pageBuilder: (context, a1, a2) => page('home'),
+        ),
       ),
     ));
     final before = walker.stackTop(t);
