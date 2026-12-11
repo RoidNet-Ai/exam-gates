@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CANARY_REPO: RoidNet-Ai/kpssales
-      CANARY_SHA: ecdbe034508533f8be78e09c0fb2ef79d7dcf0c3
+      CANARY_SHA: 7af44232f0ac11b6bc4dc6ea2a8ff0e0e1c9b0e5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -55,6 +55,12 @@ jobs:
           if [ "$rc" -eq 0 ]; then
             echo "canary: the shared test passes against $CANARY_REPO@$CANARY_SHA"
             exit 0
+          fi
+          # A compile error in the test file is the canonical's, not the canary's: the
+          # canary only fails to carry the shape when the error is in its own code.
+          if printf '%s' "$out" | grep -qE "test/walker_stack_test\.dart:[0-9]+:[0-9]+: (Error|error)"; then
+            echo "::error::the shared test does not compile against the canary; the canonical test is wrong"
+            exit 1
           fi
           if printf '%s' "$out" | grep -qE "isn't defined|Undefined name|Couldn't resolve|Compilation failed|Error: Not found"; then
             echo "::error::the canary $CANARY_REPO@$CANARY_SHA no longer carries the shape this test expects; that is a canary problem, not a canonical one"

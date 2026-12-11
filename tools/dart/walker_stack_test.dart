@@ -58,26 +58,22 @@ void main() {
     // Built from widgets.dart rather than MaterialApp on purpose: this file is
     // analyzed by every app's own `flutter analyze`, where a material import is a
     // deprecation and a red build.
+    // A WidgetsApp, not a bare Navigator: a Navigator pumped as the root builds its
+    // Overlay without the app above it and throws a framework assertion on the first
+    // rebuild, which the canary caught. WidgetsApp is the shape a real app has.
     final nav = GlobalKey<NavigatorState>();
-    Widget page(String label) => Directionality(
-          textDirection: TextDirection.ltr,
-          child: Text(label),
-        );
-    // Directionality wraps the Navigator, not just the page: the Navigator's own
-    // Overlay reads it while it builds, so a page-level one is too late.
-    await t.pumpWidget(Directionality(
-      textDirection: TextDirection.ltr,
-      child: Navigator(
-        key: nav,
-        onGenerateRoute: (settings) => PageRouteBuilder<void>(
-          settings: settings,
-          pageBuilder: (context, a1, a2) => page('home'),
-        ),
+    await t.pumpWidget(WidgetsApp(
+      color: const Color(0xFF000000),
+      navigatorKey: nav,
+      onGenerateRoute: (settings) => PageRouteBuilder<void>(
+        settings: settings,
+        pageBuilder: (context, a1, a2) => const Text('home', textDirection: TextDirection.ltr),
       ),
     ));
     final before = walker.stackTop(t);
     nav.currentState!.push(PageRouteBuilder<void>(
-      pageBuilder: (context, a1, a2) => page('detail'),
+      pageBuilder: (context, a1, a2) =>
+          const Text('detail', textDirection: TextDirection.ltr),
     ));
     await t.pumpAndSettle();
     final after = walker.stackTop(t);
