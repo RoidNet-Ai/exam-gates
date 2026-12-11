@@ -43,14 +43,6 @@ FILES = [
     ('tools/dart/walker_stack_test.dart', 'test/walker_stack_test.dart'),
 ]
 
-# Files that live in an app repo and are deliberately NOT distributed, named here so
-# the manifest answers "where do app cases go" instead of leaving it to be guessed.
-NOT_DISTRIBUTED = [
-    ('test/walker_app_cases_test.dart',
-     'app-local cases: the shared walker_stack_test.dart carries only the shapes the '
-     'fleet has in common, and an app case in it would be a case nine repos cannot run'),
-]
-
 PIN = 'tool/exam-gates-pin.txt'
 PIN_HEADER = ('# The exam-gates commit these gate files were synced from.\n'
               '# Written by tools/sync_gates.py sync; a Gates leg checks out this commit\n'
@@ -64,8 +56,9 @@ PIN_HEADER = ('# The exam-gates commit these gate files were synced from.\n'
 NOT_DISTRIBUTED = [
     ('test/walker_app_cases_test.dart',
      'cases for observables that exist only in that app: learnarabic asserts its quiz '
-     'counter, which no other repo has, and a byte sync of the fleet test would '
-     'otherwise delete them'),
+     'counter, which no other repo has. The shared walker_stack_test.dart carries only '
+     'the shapes the fleet has in common, and an app case in it would be a case nine '
+     'repos cannot run'),
 ]
 
 
@@ -149,9 +142,6 @@ def main(argv=None):
         # wrong bytes is how a drift gets reported as a divergence.
         print('note: this canonical checkout is at %s, not the pinned %s; the Gates leg '
               'checks out the pin, so a difference here is a local run' % (head[:12], pin[:12]))
-    for rel, why in NOT_DISTRIBUTED:
-        print('%-26s not distributed  %s' % (rel, why))
-
     bad = 0
     for rel, repo_rel in FILES:
         c = os.path.join(a.canonical, rel)
