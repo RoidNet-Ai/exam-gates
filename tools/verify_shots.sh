@@ -486,7 +486,14 @@ if [ "$LANG_CODE" = "en" ]; then
     done < "$MANIFEST"
     echo "English frames whose id does not match the committed screen table: $EMIS (tolerance $TOLERANCE); optional screens new to the table: $OPT_NEW"
     echo "content surfaces checked structurally, hash recorded and not compared: $CONTENT_CHECKED"
-    [ "$EMIS" -le "$TOLERANCE" ] || die "$EMIS English frames do not match the screen table for the id they claim; the manifest is shuffled or mislabelled"
+    # A write run is about to replace these rows, so a mismatch with them is the thing
+    # it is there to fix, not a reason to refuse it: without this, the run the guard
+    # tells you to dispatch to regenerate a table is refused by the table it replaces.
+    if [ "${WRITE_TABLE:-0}" = "1" ]; then
+      [ "$EMIS" -eq 0 ] || echo "write run: $EMIS frame(s) differ from the table it replaces; the table is rewritten from this capture"
+    else
+      [ "$EMIS" -le "$TOLERANCE" ] || die "$EMIS English frames do not match the screen table for the id they claim; the manifest is shuffled or mislabelled"
+    fi
   else
     echo "no committed rows for $KIND yet; nothing to compare this English manifest against"
   echo unverified >> "$UNVERIFIED"
@@ -644,8 +651,15 @@ done
 [ "$FAILED" -eq 0 ] || die "$FAILED of $SETS capture sets failed verification"
 if [ "$UNMEASURED" -gt 0 ] || [ -s "$UNVERIFIED" ]; then
   # A gate whose first run is green has never checked anything.
-  report "RESULT: UNMEASURED (exit 2; $SETS capture sets, lang $LANG_CODE, package $PKG): $UNMEASURED set(s) were recorded and not verified - a stale screen table or no committed baseline for the kind. Regenerate the table or seed the baseline with a capture dispatched with WRITE_TABLE=1, then compare against it."
-  echo "RESULT: UNMEASURED - $UNMEASURED of $SETS capture sets were not verified"
+  if [ "$UNMEASURED" -gt 0 ]; then
+    report "RESULT: UNMEASURED (exit 2; $SETS capture sets, lang $LANG_CODE, package $PKG): $UNMEASURED set(s) were recorded and not verified - a stale screen table or no committed baseline for the kind. Regenerate the table or seed the baseline with a capture dispatched with WRITE_TABLE=1, then compare against it."
+    echo "RESULT: UNMEASURED - $UNMEASURED of $SETS capture sets were not verified"
+  else
+    # A write run compared nothing because it is the run that defines what later runs
+    # are compared against. Saying "0 of 2 sets were not verified" reads like a fault.
+    report "RESULT: SEEDED (exit 2; $SETS capture sets, lang $LANG_CODE, package $PKG): this was a write run, so the table and baseline were written and nothing was compared. The next run compares against them."
+    echo "RESULT: SEEDED - the table and baseline were written; nothing was compared by design"
+  fi
   exit 2
 fi
 echo "all $SETS capture sets verified"

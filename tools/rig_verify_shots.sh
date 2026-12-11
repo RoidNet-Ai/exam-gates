@@ -223,6 +223,15 @@ table phone main tab1 scroll detail; baseline main tab1 scroll detail
 walker_table main tab1 scroll detail
 run 1 "no screen marker"
 
+# A table whose rows disagree with the frames, on a write run: the run is about to
+# replace those rows, so the disagreement is what it repairs, not a reason to refuse it.
+# Before this case the run the guard tells you to dispatch to regenerate a table was
+# refused by the table it was regenerating, and both ekpssprep and nooraniqaida hit it.
+base_phone write_run_over_old_table; finish_set
+table phone main tab1 scroll detail; baseline main tab1 scroll detail
+walker_table main tab1 scroll detail
+run 0 "capture sets verified" WRITE_TABLE=1
+
 # A table that names a surface this walker no longer walks, on a write run: the run
 # that regenerates the table must not be stopped by the staleness it repairs. The
 # instruction the guard prints says to dispatch WRITE_TABLE=1, and before this case a
