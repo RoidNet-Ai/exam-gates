@@ -1,20 +1,31 @@
 #!/usr/bin/env python3
-"""Check or write the canonical gate files into an app repo.
+"""Check, write or drift-report the canonical gate files for an app repo.
 
 usage:
   sync_gates.py check --repo PATH [--canonical PATH]
   sync_gates.py sync  --repo PATH [--canonical PATH]
+  sync_gates.py drift --repo PATH [--canonical PATH]
 
 check prints the canonical md5 and the repo's md5 for every file this repository owns,
 and exits 1 when any of them differ. sync writes the canonical bytes into the repo and
-says what it replaced.
+advances the pin. drift reports whether canonical has moved past the commit the repo was
+synced against, and exits 1 when it has.
 
 The canonical bytes are the copies in this repository. No app repo edits its own copy:
 a shared rule with no shared source is one rule per repo that happens to agree today.
+
+The pin is the reason this tool has three modes rather than two. A Gates leg that
+compares against canonical's main turns every app's CI red the moment a template commit
+lands, and the failure is about the template, not about the app. So sync records the
+canonical commit it wrote (tool/exam-gates-pin.txt), the Gates leg checks out that
+commit and compares against it, and drift - a separate scheduled job - is what notices
+the repo is behind. App CI answers "is this app consistent with the shape it was built
+on"; the drift job answers "is this repo behind". Neither pretends to be the other.
 """
 import argparse
 import hashlib
 import os
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,6 +42,19 @@ FILES = [
     ('tools/verify_shots.sh', 'tool/verify_shots.sh'),
     ('tools/dart/walker_stack_test.dart', 'test/walker_stack_test.dart'),
 ]
+
+# Files that live in an app repo and are deliberately NOT distributed, named here so
+# the manifest answers "where do app cases go" instead of leaving it to be guessed.
+NOT_DISTRIBUTED = [
+    ('test/walker_app_cases_test.dart',
+     'app-local cases: the shared walker_stack_test.dart carries only the shapes the '
+     'fleet has in common, and an app case in it would be a case nine repos cannot run'),
+]
+
+PIN = 'tool/exam-gates-pin.txt'
+PIN_HEADER = ('# The exam-gates commit these gate files were synced from.\n'
+              '# Written by tools/sync_gates.py sync; a Gates leg checks out this commit\n'
+              '# and compares against it, so a template commit cannot turn an app red.')
 
 
 # Files an app repo keeps for itself. Listed here so the next person does not try to
@@ -50,12 +74,84 @@ def md5(path):
         return hashlib.md5(fh.read()).hexdigest()
 
 
+def canonical_head(path):
+    try:
+        out = subprocess.run(['git', '-C', path, 'rev-parse', 'HEAD'],
+                             capture_output=True, text=True)
+    except (FileNotFoundError, OSError):
+        return None
+    if out.returncode != 0:
+        return None
+    return out.stdout.strip() or None
+
+
+def read_pin(repo):
+    path = os.path.join(repo, PIN)
+    if not os.path.exists(path):
+        return None
+    with open(path) as fh:
+        for line in fh:
+            line = line.strip()
+            if line.startswith('commit:'):
+                return line.split(':', 1)[1].strip() or None
+    return None
+
+
+def write_pin(repo, sha):
+    path = os.path.join(repo, PIN)
+    d = os.path.dirname(path)
+    if d and not os.path.isdir(d):
+        os.makedirs(d)
+    with open(path, 'w') as fh:
+        fh.write(PIN_HEADER + '\ncommit: ' + sha + '\n')
+
+
+def ahead_count(canonical, pin, head):
+    try:
+        out = subprocess.run(['git', '-C', canonical, 'rev-list', '--count',
+                              '%s..%s' % (pin, head)], capture_output=True, text=True)
+    except (FileNotFoundError, OSError):
+        return None
+    if out.returncode != 0:
+        return None
+    return out.stdout.strip()
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('mode', choices=['check', 'sync'])
+    ap.add_argument('mode', choices=['check', 'sync', 'drift'])
     ap.add_argument('--repo', required=True, help='path to the app repo')
     ap.add_argument('--canonical', default=ROOT, help='path to the canonical copies')
     a = ap.parse_args(argv)
+
+    pin = read_pin(a.repo)
+    head = canonical_head(a.canonical)
+
+    if a.mode == 'drift':
+        if not pin:
+            print('no pin at %s; this repo has never been synced from canonical' % PIN)
+            return 1
+        if not head:
+            print('cannot read the canonical commit at %s' % a.canonical)
+            return 1
+        if pin == head:
+            print('in step: pinned %s, canonical %s' % (pin[:12], head[:12]))
+            return 0
+        n = ahead_count(a.canonical, pin, head)
+        print('BEHIND: pinned %s, canonical %s%s. Sync to advance the pin.'
+              % (pin[:12], head[:12], '' if n is None else ', %s commit(s) ahead' % n))
+        return 1
+
+    print('pin: %s' % (pin[:12] if pin else 'none yet'))
+    if pin and head and pin != head:
+        # Not a failure: the Gates leg checks out the pinned commit, so a checkout of
+        # main here is a local or manual run. Say it, because comparing against the
+        # wrong bytes is how a drift gets reported as a divergence.
+        print('note: this canonical checkout is at %s, not the pinned %s; the Gates leg '
+              'checks out the pin, so a difference here is a local run' % (head[:12], pin[:12]))
+    for rel, why in NOT_DISTRIBUTED:
+        print('%-26s not distributed  %s' % (rel, why))
+
     bad = 0
     for rel, repo_rel in FILES:
         c = os.path.join(a.canonical, rel)
@@ -104,6 +200,13 @@ def main(argv=None):
         print('FAIL: %d file(s) could not be brought to the canonical copy in %s'
               % (bad, a.canonical))
         return 1
+    if a.mode == 'sync':
+        if not head:
+            print('no pin written: %s is not a git checkout, so there is no commit to pin'
+                  % a.canonical)
+            return 0
+        write_pin(a.repo, head)
+        print('pinned %s in %s' % (head[:12], PIN))
     return 0
 
 
