@@ -40,6 +40,14 @@ void main() {
     check('no change', walker.arrivalReason(lesson, lesson), null);
   });
 
+  test('a navigator with no pages is unmeasured, not a failed tap', () {
+    // stackTop returns null when the navigator has no pages at all, which is the
+    // shape a walker meets before its first push. It has to read as unmeasured -
+    // the walker records a named gap - and never as arrival, or a tap that never
+    // moved would pass its own check and the missing frame would go unreported.
+    check('no pages', walker.arrivalReason(null, null), null);
+  });
+
   test('an unmeasured navigator does not arrive', () {
     check('no before', walker.arrivalReason(null, lesson), null);
     check('no after', walker.arrivalReason(lesson, null), null);

@@ -248,7 +248,13 @@ CONTRACT_IDS=$( { echo "$TABLE_IDS"; for r in $REQUIRED_IDS; do echo "$r"; done;
 WALKER_TEST=${WALKER_TEST:-.github/ci/shots_test.dart}
 WALKER_IDS=""
 if [ -f "$WALKER_TEST" ]; then
-  WALKER_IDS=$(grep -oE "shotScreen\('[A-Za-z_0-9]+'" "$WALKER_TEST" | sed -E "s/.*'([A-Za-z_0-9]+)'/\1/" | norm_id | sort -u)
+  # Two shapes, because a walker can name a screen where it taps it or declare its
+  # screens in a table and tap them by reference: shotScreen('id', ...) and
+  # _Screen('id', ...). Reading only the first made every id of a table-driven
+  # walker invisible, so the guard refused a complete capture as "screens this app
+  # does not capture" - a gate that could not pass. The rig has a case for each.
+  WALKER_IDS=$( { grep -oE "shotScreen\('[A-Za-z_0-9]+'" "$WALKER_TEST" | sed -E "s/.*'([A-Za-z_0-9]+)'/\1/"
+                  grep -oE "_Screen\('[A-Za-z_0-9]+'" "$WALKER_TEST" | sed -E "s/.*'([A-Za-z_0-9]+)'/\1/"; } | norm_id | sort -u)
   echo "walker surfaces read from $WALKER_TEST: $(echo "$WALKER_IDS" | grep -c . || true)"
 else
   echo "walker surfaces not read: $WALKER_TEST is not here, so a table entry this walker no longer walks is reported as a missed surface"
