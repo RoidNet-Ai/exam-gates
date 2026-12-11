@@ -37,7 +37,8 @@ PY
   fi
 }
 
-if ! sig "$(find "$ROOT" -name '*.png' -type f | head -1)" >/dev/null 2>&1; then
+first=$(find "$ROOT" -name '*.png' -type f | head -1)
+if [ -n "$first" ] && ! sig "$first" >/dev/null 2>&1; then
   echo "locale-distinct: cannot read frame pixels here, so nothing was compared"; exit 2
 fi
 
@@ -65,7 +66,14 @@ for d in "$ROOT"/*; do
   done
 done
 
-if [ ! -f "$tmp/sig" ]; then echo "locale-distinct: no frames found under $ROOT"; exit 2; fi
+if [ ! -f "$tmp/sig" ]; then
+  # Locale directories exist but none holds a frame: that is a refused set, not
+  # an unmeasured one. Only a root with nothing in it is unmeasured.
+  if [ -n "$(find "$ROOT" -mindepth 1 -maxdepth 1 -type d | head -1)" ]; then
+    echo "REFUSED: no frames under $ROOT"; echo "RESULT: REFUSED"; exit 1
+  fi
+  echo "locale-distinct: nothing to compare under $ROOT"; exit 2
+fi
 
 # Every pair of locales on the same device: identical on every frame index both
 # have means one of them is the other's art.
