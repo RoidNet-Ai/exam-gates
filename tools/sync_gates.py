@@ -19,7 +19,18 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-FILES = ['tools/release_gate.py']
+# canonical path -> path in an app repo. A Dart helper lives at a different
+# path in the canonical repo than in an app, so the map is explicit.
+FILES = [
+    ('tools/release_gate.py', 'tools/release_gate.py'),
+    ('tools/dart/text_direction.dart', 'lib/core/l10n/text_direction.dart'),
+    # The shot verifier and the arrival test are whole files that are identical in
+    # every repo, so they belong here too. Both were per-repo copies until now, which
+    # is how the writer guard and the arrival predicate drifted: learnarabic's copy
+    # gained two writer assertions and a gap skip the other nine do not have.
+    ('tools/verify_shots.sh', 'tool/verify_shots.sh'),
+    ('tools/dart/walker_stack_test.dart', 'test/walker_stack_test.dart'),
+]
 
 
 def md5(path):
@@ -34,14 +45,26 @@ def main(argv=None):
     ap.add_argument('--canonical', default=ROOT, help='path to the canonical copies')
     a = ap.parse_args(argv)
     bad = 0
-    for rel in FILES:
+    for rel, repo_rel in FILES:
         c = os.path.join(a.canonical, rel)
-        r = os.path.join(a.repo, rel)
+        r = os.path.join(a.repo, repo_rel)
         if not os.path.exists(c):
             print('MISSING canonical %s' % rel)
             bad += 1
             continue
         if not os.path.exists(r):
+            # sync installs a file the repo has never had; check reports it. Without
+            # this branch sync printed MISSING, copied nothing and exited 0, so the
+            # install path reported success while the repo stayed diverged.
+            if a.mode == 'sync':
+                d = os.path.dirname(r)
+                if d and not os.path.isdir(d):
+                    os.makedirs(d)
+                with open(c, 'rb') as src, open(r, 'wb') as dst:
+                    dst.write(src.read())
+                print('%-26s wrote canonical %s (repo had no copy)'
+                      % (rel, md5(c)))
+                continue
             print('MISSING in repo %s' % rel)
             bad += 1
             continue
@@ -57,8 +80,9 @@ def main(argv=None):
             print('%-26s wrote canonical %s over repo %s' % (rel, cm, rm))
         else:
             print('%-26s already canonical %s' % (rel, cm))
-    if a.mode == 'check' and bad:
-        print('FAIL: %d file(s) diverge from the canonical copy in %s' % (bad, a.canonical))
+    if bad:
+        print('FAIL: %d file(s) could not be brought to the canonical copy in %s'
+              % (bad, a.canonical))
         return 1
     return 0
 

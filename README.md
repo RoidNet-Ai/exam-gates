@@ -12,6 +12,15 @@ with no shared source is one rule per repo that happens to agree today. This is 
 ## Files
 
 - `tools/release_gate.py` - the canonical release gate, including G10's behaviour rig.
+- `tools/verify_shots.sh` - the canonical shot verifier: the contract check, the
+  per-kind screen table, and the two assertions on the table writer.
+- `tools/dart/walker_stack_test.dart` - the arrival predicate held to five cases. It
+  imports the repo's own `.github/ci/shots_test.dart`, so it fails to compile in a
+  repo whose walker lacks `StackTop`/`stackTop`/`arrivalReason`, and it fails on the
+  depth-two push when the predicate is a canPop boolean.
+- `tools/dart/walker_arrival.dart` - the arrival rule as the block a walker carries.
+  Not distributed: the walker differs per repo, so the block is pasted in by content
+  and the test above is what enforces it.
 - `tools/sync_gates.py` - `check` and `sync`.
 
 ## Rules
@@ -20,6 +29,25 @@ with no shared source is one rule per repo that happens to agree today. This is 
   `sync_gates.py sync`.
 - `check` compares bytes and prints both md5s. It exits 1 when they differ, so a CI leg can
   fail on divergence instead of on a rule that silently differs per repo.
+- Adding a file to `FILES` makes every repo that runs the check leg print `MISSING` for it
+  until that repo is synced. Land the canonical file and the syncs in the same window, or
+  the leg goes red on a repo for a file it has never been given.
+
+## Two rules this repository now carries
+
+Both cost a capture run to learn, and both were per-repo copies before they landed here.
+
+- **Arrival is the top of the stack changing.** The depth grew, or the page on top is a
+  different page: a replace keeps the depth and swaps the screen. It is never "depth plus
+  one", and where the navigator has no pages there is no fallback to `canPop` - the caller
+  records a named gap saying arrival is unmeasured there. A canPop boolean is right at
+  depth one and wrong at depth two, where it is true before and after a correct tap: that
+  read a good tap as no navigation and cost learnarabic its quiz frame in run 48723059914.
+- **The table writer asserts its own write.** A write run that records no rows for its
+  kind is a failed write, not a result; and every frame the manifest declares is either a
+  row in the table or a named gap. A manifest line starting with `-` is a named gap and is
+  skipped by the second assertion - a guard that fails a capture which correctly recorded
+  a gap is a gate that cannot pass.
 
 ## Use
 
