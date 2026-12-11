@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CANARY_REPO: RoidNet-Ai/kpssales
-      CANARY_SHA: 7af442379ff65f29b49e4358bf499c6414e26672
+      CANARY_SHA: 9f567dab8979b0cc3391b989dcbbc02a0945316e
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
