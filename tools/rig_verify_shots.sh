@@ -223,6 +223,24 @@ table phone main tab1 scroll detail; baseline main tab1 scroll detail
 walker_table main tab1 scroll detail
 run 1 "no screen marker"
 
+# A table that names a surface this walker no longer walks, on a write run: the run
+# that regenerates the table must not be stopped by the staleness it repairs. The
+# instruction the guard prints says to dispatch WRITE_TABLE=1, and before this case a
+# write run exited 2 on the same stale row and never wrote - an instruction nobody could
+# follow, which ekpssprep hit on its first run after the scroll frame was retired.
+base_phone stale_table_write
+awk '$2!="scroll#0"' "$D/manifest" > "$D/m2" && mv "$D/m2" "$D/manifest"; rm -f "$D/shots/scroll.png"; finish_set
+table phone main tab1 scroll detail; baseline main tab1 scroll detail
+walker_table main tab1 detail
+run 0 "writes the table afresh" WRITE_TABLE=1 MIN_SHOTS=3 MIN_DISTINCT=3 MIN_SCREENS=3
+
+# The same table on a compare run: nothing is compared, and the message says why.
+base_phone stale_table_compare
+awk '$2!="scroll#0"' "$D/manifest" > "$D/m2" && mv "$D/m2" "$D/manifest"; rm -f "$D/shots/scroll.png"; finish_set
+table phone main tab1 scroll detail; baseline main tab1 scroll detail
+walker_table main tab1 detail
+run 2 "is stale" MIN_SHOTS=3 MIN_DISTINCT=3 MIN_SCREENS=3
+
 # ---- must fail ----------------------------------------------------------------
 # An id the app does not capture.
 base_phone invented_id

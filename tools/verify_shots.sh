@@ -330,8 +330,16 @@ for want in $CONTRACT_IDS; do
   MISSED="$MISSED $want"
 done
 if [ -n "$STALE" ]; then
-  echo "RESULT: UNMEASURED - the screen table $VOCAB is stale: it names surface(s) this walker no longer walks:$STALE. This run did not miss them; regenerate the table from a capture dispatched with WRITE_TABLE=1."
-  exit 2
+  # A write run is the run that regenerates the table, so it must not be stopped by the
+  # staleness it exists to repair. Without this the instruction the guard printed - seed
+  # with WRITE_TABLE=1 - was impossible to follow: the seeding run exited 2 on the same
+  # stale row and never wrote. A compare run still reports it and compares nothing.
+  if [ "${WRITE_TABLE:-0}" = "1" ]; then
+    echo "stale table rows this walker no longer walks:$STALE; this run writes the table afresh"
+  else
+    echo "RESULT: UNMEASURED - the screen table $VOCAB is stale: it names surface(s) this walker no longer walks:$STALE. This run did not miss them; regenerate the table from a capture dispatched with WRITE_TABLE=1."
+    exit 2
+  fi
 fi
 if [ -n "$MISSED" ]; then
   die "the capture missed contract surface(s):$MISSED. Photograph each one, or record it in the manifest as \"- <id>#0 not-applicable:<reason>\" with a reason this guard knows, so a short set says which surface it is short of."
@@ -616,16 +624,28 @@ warn "a translated frame swapped between two ids is not caught here; catching th
 
 FAILED=0
 SETS=0
+UNMEASURED=0
 for MANIFEST in $MANIFESTS; do
   SETS=$((SETS + 1))
   echo "== capture set $MANIFEST"
-  ( verify_manifest ) || FAILED=$((FAILED + 1))
+  # The set's own exit code is kept, not flattened to "not zero". 1 is a set that is
+  # wrong and 2 is a set that was not measured - a stale table, or no baseline for its
+  # kind - and the workflow answers those with different words and different repairs.
+  # Flattening them sent a stale table down the "Comparison failed" path, which tells
+  # the next reader the frames are wrong when nothing was compared at all.
+  rc=0
+  ( verify_manifest ) || rc=$?
+  case "$rc" in
+    0) ;;
+    2) UNMEASURED=$((UNMEASURED + 1)) ;;
+    *) FAILED=$((FAILED + 1)) ;;
+  esac
 done
 [ "$FAILED" -eq 0 ] || die "$FAILED of $SETS capture sets failed verification"
-if [ -s "$UNVERIFIED" ]; then
+if [ "$UNMEASURED" -gt 0 ] || [ -s "$UNVERIFIED" ]; then
   # A gate whose first run is green has never checked anything.
-  report "RESULT: UNMEASURED (exit 2; $SETS capture sets, lang $LANG_CODE, package $PKG): at least one set had no committed baseline for its kind, so it was recorded and not verified. Seed the baseline with a capture dispatched with WRITE_TABLE=1, then compare against it."
-  echo "RESULT: UNMEASURED - at least one set had no baseline for its kind and was not verified"
+  report "RESULT: UNMEASURED (exit 2; $SETS capture sets, lang $LANG_CODE, package $PKG): $UNMEASURED set(s) were recorded and not verified - a stale screen table or no committed baseline for the kind. Regenerate the table or seed the baseline with a capture dispatched with WRITE_TABLE=1, then compare against it."
+  echo "RESULT: UNMEASURED - $UNMEASURED of $SETS capture sets were not verified"
   exit 2
 fi
 echo "all $SETS capture sets verified"
