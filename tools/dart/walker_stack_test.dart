@@ -97,8 +97,9 @@ void main() {
       // never asserted would not be. The replacement is an app-local case inside the
       // canary app, where the tree is the app's own and the framework is not being
       // asked to build one synthetically.
-      skip: 'framework restoration-scope assertion on the rebuild after the push; '
-          'reported by the canary, replacement is an app-local case in kpssales');
+      // skip is a bool in flutter_test, so the reason lives in the comment above
+      // rather than in the argument: the canary reported the type error at once.
+      skip: true);
 
   test('an unmeasured navigator does not arrive', () {
     check('no before', walker.arrivalReason(null, lesson), null);
