@@ -23,12 +23,17 @@ W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 BIN=$W/bin; mkdir -p "$BIN"
 
 if ! command -v sips >/dev/null 2>&1; then
-  command -v magick >/dev/null 2>&1 || { echo "rig: no sips and no magick; cannot make frames here" >&2; exit 3; }
+  if command -v magick >/dev/null 2>&1; then IM=magick
+  elif command -v convert >/dev/null 2>&1; then IM=convert
+  else echo "rig: no sips and no ImageMagick; cannot make frames here" >&2; exit 3; fi
+  command -v identify >/dev/null 2>&1 || { echo "rig: no sips and no ImageMagick identify" >&2; exit 3; }
   cat > "$BIN/sips" <<'SIPS'
 #!/bin/bash
 # Stand-in for macOS sips: pixel size, and a 16x16 downscale. Only the two calls
 # verify_shots.sh makes are supported, and anything else fails loudly rather than
 # pretending, so a new sips call in the gate shows up as a rig failure.
+# Its own shell, so it finds its own resize tool: the rig's $IM is not inherited.
+if command -v magick >/dev/null 2>&1; then IM=magick; else IM=convert; fi
 args=("$@"); out=""; in=""; w=""; h=""; i=0
 while [ $i -lt ${#args[@]} ]; do
   case "${args[$i]}" in
@@ -45,7 +50,7 @@ if [ -n "$out" ]; then
   # -strip and the excluded chunks matter: ImageMagick stamps date:create/date:modify
   # into a PNG, so two downscales of one image hash differently and every fixture
   # looks like a shuffled table. sips writes no such chunk; the stand-in must not.
-  magick "$in" -resize "${w}x${h}!" -strip -define png:exclude-chunk=time,date,text "PNG24:$out" 2>/dev/null || exit 1
+  "$IM" "$in" -resize "${w}x${h}!" -strip -define png:exclude-chunk=time,date,text "PNG24:$out" 2>/dev/null || exit 1
 else
   dims=$(identify -format '%w %h' "$in[0]" 2>/dev/null) || exit 1
   printf '  pixelWidth: %s\n  pixelHeight: %s\n' "${dims%% *}" "${dims##* }"
@@ -55,7 +60,7 @@ SIPS
 fi
 export PATH=$BIN:$PATH
 
-frame() { magick -size "$2x$3" "xc:$4" -fill white -pointsize 140 -gravity center -annotate +0+0 "$5" "$1"; }
+frame() { "$IM" -size "$2x$3" "xc:$4" -fill white -pointsize 140 -gravity center -annotate +0+0 "$5" "$1"; }
 coarse() { sips -z 16 16 "$1" --out "$W/c.png" >/dev/null 2>&1 || return 1; shasum -a 256 "$W/c.png" | cut -d' ' -f1; }
 
 CASE=""; OK=0; BAD=0; FAILED_NAMES=""

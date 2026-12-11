@@ -1,0 +1,32 @@
+# The fixtures for the screenshot gate, on their own leg.
+#
+# Separate from every app's workflow on purpose: a red run here means the gate
+# misbehaved against a known input, not that an app broke. The two failures read
+# the same in a check list otherwise, and tonight that cost a real capture a
+# twenty-minute run before anyone knew which side was wrong.
+name: gates-rig
+
+on:
+  push:
+    paths:
+      - 'tools/**'
+      - '.github/workflows/gates-rig.yml'
+  pull_request:
+    paths:
+      - 'tools/**'
+  workflow_dispatch:
+
+jobs:
+  verify_shots_fixtures:
+    name: rig (verify_shots fixtures)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ImageMagick, for the sips stand-in
+        run: |
+          if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          fi
+          (command -v magick || command -v convert) && identify -version | head -1
+      - name: fixtures - six correct-but-unusual inputs, five that must be refused
+        run: bash tools/rig_verify_shots.sh -v
