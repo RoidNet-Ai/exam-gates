@@ -489,6 +489,13 @@ def _g10_behaviour(app):
         # screens carry different ones. The rig has a case for each.
         return 'title:' + sid
 
+    def manifest_text(rows):
+        # The walker names the device kind in the manifest header ("# kind: phone|pad"),
+        # and the guard refuses a set that does not name it, because the screen table is
+        # per kind. A rig that leaves the line out asks the guard a question no real
+        # capture asks, so every case dies at the kind check before its own assertion.
+        return '# kind: %s\n' % KIND + '\n'.join(rows) + '\n'
+
     def fixture(root, labels=None, base_pkg='com.example.probe', live=0,
                 extra_line=None, lang='ar', write_table=True, extra_frame=None,
                 extra_table_id=None, occ=None):
@@ -518,7 +525,7 @@ def _g10_behaviour(app):
         if extra_line:
             rows.append(extra_line)
         with open(os.path.join(shots, 'manifest.txt'), 'w') as fh:
-            fh.write('\n'.join(rows) + '\n')
+            fh.write(manifest_text(rows))
         if live:
             os.makedirs(os.path.join(shots, 'live'), exist_ok=True)
             for i in range(live):
@@ -605,7 +612,7 @@ def _g10_behaviour(app):
             for sid in (na or []):
                 rows.append('- %s#0 not-applicable:no-scroll-extent' % sid)
             with open(os.path.join(shots, 'manifest.txt'), 'w') as fh:
-                fh.write('\n'.join(rows) + '\n')
+                fh.write(manifest_text(rows))
             with open(base, 'w') as fh:
                 fh.write(header(base_pkg))
                 for sid in FRAMES:
@@ -620,6 +627,18 @@ def _g10_behaviour(app):
         root, shots, base, vocab = case('pass')
         cases.append(('a correctly labelled translated capture',
                       run(root, shots, base, vocab), 0))
+
+        # The kind line is the guard's newest requirement: the table is per device kind,
+        # so a set that does not name its kind cannot be matched to a row. The rig proves
+        # the rule bites rather than inferring the kind from the pixels itself.
+        root, shots, base, vocab = case('no_kind')
+        mpath = os.path.join(shots, 'manifest.txt')
+        with open(mpath, encoding='utf-8') as fh:
+            body = fh.read().split('\n', 1)[1]
+        with open(mpath, 'w', encoding='utf-8') as fh:
+            fh.write(body)
+        cases.append(('a capture whose manifest does not name its device kind',
+                      run(root, shots, base, vocab), 1))
 
         swapped = list(FRAMES)
         swapped[0], swapped[1] = swapped[1], swapped[0]
@@ -773,7 +792,7 @@ def _g10_behaviour(app):
                     fh.write(data)
                 rows.append('shots/%02d.png %s#1' % (i, sid))
             with open(os.path.join(shots, 'manifest.txt'), 'w') as fh:
-                fh.write('\n'.join(rows) + '\n')
+                fh.write(manifest_text(rows))
             return root, shots, base, vocab
 
         root, shots, base, vocab = images_case(
@@ -1054,7 +1073,8 @@ def check_g10_capture(app):
              'tool/ is left alone. A complete set is judged on the contract rather than on a '
              'fixed count, and a set below the guard\'s distinct-image floor is refused naming '
              'that floor. A run where two different ids carry the same image is refused and both '
-             'ids are named. The rig itself is proved able to fail: three doctors, each a '
+             'ids are named. A capture whose manifest does not name its device kind is '
+             'refused rather than inferred. The rig itself is proved able to fail: three doctors, each a '
              'mutation of this guard that deletes one rule, flip exactly the case that rule '
              'protects - no occurrence strip passes a capture naming one screen twice, an '
              'unscoped fixture check refuses a scratch table, and ignored not-applicable rows '
