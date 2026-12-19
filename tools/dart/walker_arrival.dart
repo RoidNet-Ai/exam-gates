@@ -74,7 +74,9 @@ StackTop? stackTop(WidgetTester t) {
 // the depth, and a tap that changed nothing.
 String? arrivalReason(StackTop? before, StackTop? after) {
   if (before == null || after == null) return null;
-  if (after.depth > before.depth) return 'depth ${before.depth} -> ${after.depth}';
-  if (after.top != before.top) return 'the top of the stack changed to ${after.top}';
+  if (after.depth > before.depth)
+    return 'depth ${before.depth} -> ${after.depth}';
+  if (after.top != before.top)
+    return 'the top of the stack changed to ${after.top}';
   return null;
 }
