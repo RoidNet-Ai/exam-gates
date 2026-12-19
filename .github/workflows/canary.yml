@@ -23,6 +23,10 @@ on:
       - '.github/workflows/canary.yml'
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
 jobs:
   shared_test:
     name: shared walker test against the canary app
