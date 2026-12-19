@@ -130,12 +130,63 @@ def ahead_count(canonical, pin, head):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('mode', choices=['check', 'sync', 'drift'])
-    ap.add_argument('--repo', required=True, help='path to the app repo')
+    ap.add_argument('mode', choices=['check', 'sync', 'drift', 'resolve'])
+    ap.add_argument('--repo', help='path to the app repo (not needed for resolve)')
+    ap.add_argument('--path', help='for resolve: the file you mean, by canonical path or '
+                                  'by name')
     ap.add_argument('--canonical', default=ROOT, help='path to the canonical copies')
     ap.add_argument('--require-pin', action='store_true',
                     help='fail when the repo has no readable pin (the Gates leg uses this)')
     a = ap.parse_args(argv)
+
+    if a.mode == 'resolve':
+        # The question this answers, before a write rather than after a revert: which
+        # path in the app repo does this canonical file actually live at? Three times
+        # in one night a file was written where it looked right and the tool read
+        # somewhere else, because a name exists twice: tool/release_gate.py is a shim
+        # and tools/release_gate.py is the gate.
+        if not a.path:
+            print('resolve needs --path', file=sys.stderr)
+            return 2
+        want = a.path.strip().lstrip('./')
+        mapped = dict(FILES)
+        target = mapped.get(want)
+        if target is None:
+            by_name = {c: r for c, r in FILES if os.path.basename(c) == os.path.basename(want)}
+            if len(by_name) == 1:
+                (canon, repo_rel), = by_name.items()
+                print('canonical %s -> repo %s' % (canon, repo_rel))
+                target, want = repo_rel, canon
+            elif len(by_name) > 1:
+                print('ambiguous: %s matches %s; give the canonical path'
+                      % (a.path, ', '.join(sorted(by_name))), file=sys.stderr)
+                return 2
+            else:
+                local = {n for n, _ in NOT_DISTRIBUTED}
+                if want in local:
+                    print('not distributed: %s is local to the app repo by design' % want)
+                    return 1
+                print('not in the kit map: %s. Distributed files are: %s'
+                      % (a.path, ', '.join(sorted(mapped))), file=sys.stderr)
+                return 2
+        if a.repo:
+            # A same-named file at another path in the repo is the trap. Name it.
+            for dirpath, _dirnames, filenames in os.walk(a.repo):
+                if '/.git' in dirpath or dirpath.endswith('/.git'):
+                    continue
+                for name in filenames:
+                    if name != os.path.basename(target):
+                        continue
+                    found = os.path.relpath(os.path.join(dirpath, name), a.repo)
+                    if found != target and found.split(os.sep)[0] in ('tool', 'tools', 'lib', 'test'):
+                        print('careful: %s also exists in this repo and is NOT the copy the '
+                              'gate reads; write %s' % (found, target), file=sys.stderr)
+        print(target)
+        return 0
+
+    if not a.repo:
+        print('--repo is required for %s' % a.mode, file=sys.stderr)
+        return 2
 
     pin = read_pin(a.repo)
     head = canonical_head(a.canonical)
