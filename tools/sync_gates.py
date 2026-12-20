@@ -8,8 +8,10 @@ usage:
 
 check prints the canonical md5 and the repo's md5 for every file this repository owns,
 and exits 1 when any of them differ. sync writes the canonical bytes into the repo and
-advances the pin. drift reports whether canonical has moved past the commit the repo was
-synced against, and exits 1 when it has.
+advances the pin. drift reports whether the repo's gate files are still the canonical
+bytes, and exits 1 when they are not - commit distance is printed as information, but it
+is not the verdict, because a commit that touches only this tool moves every pin without
+changing a single file an app carries.
 
 The canonical bytes are the copies in this repository. No app repo edits its own copy:
 a shared rule with no shared source is one rule per repo that happens to agree today.
@@ -206,13 +208,36 @@ def main(argv=None):
             print('could not determine: the pinned commit %s is not in canonical here; '
                   'a shallow or partial checkout cannot answer this' % pin[:12])
             return 2
-        if pin == head:
-            print('in step: pinned %s, canonical %s' % (pin[:12], head[:12]))
-            return 0
-        n = ahead_count(a.canonical, pin, head)
-        print('BEHIND: pinned %s, canonical %s%s. Sync to advance the pin.'
-              % (pin[:12], head[:12], '' if n is None else ', %s commit(s) ahead' % n))
-        return 1
+        # The verdict is the bytes, not the distance. Counting commits manufactured
+        # failures: b42f817 to 2a978a1 touched only this file, which no app repo
+        # carries, and every pinned repo was reported BEHIND for a day with identical
+        # gate files. A pin says "these files are these bytes"; ask that question.
+        differ = []
+        for rel, repo_rel in FILES:
+            c = os.path.join(a.canonical, rel)
+            r = os.path.join(a.repo, repo_rel)
+            if not os.path.exists(c):
+                differ.append(rel + ' (missing in canonical)')
+            elif not os.path.exists(r):
+                differ.append(repo_rel + ' (missing in repo)')
+            elif md5(c) != md5(r):
+                differ.append(repo_rel)
+        # Commit distance stays in the output as information: it says how far canonical
+        # has moved, which is worth seeing, but it is not the verdict.
+        apart = None if pin == head else ahead_count(a.canonical, pin, head)
+        apart_text = ('' if pin == head
+                      else '; pinned %s, %s commit(s) apart'
+                      % (pin[:12], apart if apart is not None else 'unknown'))
+        if differ:
+            print('BEHIND: %d file(s) differ from canonical %s%s. Sync to advance the pin.'
+                  % (len(differ), head[:12], apart_text))
+            for rel in differ:
+                print('  differs: %s' % rel)
+            return 1
+        print('in step: the distributed files match canonical %s%s%s'
+              % (head[:12], apart_text,
+                 '' if pin == head else ', and no file differs'))
+        return 0
 
     print('pin: %s' % (pin[:12] if pin else 'none yet'))
     if a.require_pin and not pin:
