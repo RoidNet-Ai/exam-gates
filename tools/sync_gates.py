@@ -62,6 +62,23 @@ PIN_HEADER = ('# The exam-gates commit these gate files were synced from.\n'
 # why the file is local, because an unexplained exception is how a fleet rule quietly
 # becomes ten rules again.
 NOT_DISTRIBUTED = [
+    ('test/strings_test.dart',
+     'asserts against the app own string table, so two apps cannot share the bytes: '
+     'ptcb and the AMT pair carry three different copies (b0cf6ab, 2c9ec74, 4153f66) '
+     'and each is correct for its own table. Written down because the fleet has 32 '
+     'copies of this file and the temptation is to make them identical'),
+    ('test/locale_switch_test.dart',
+     'same reason: it asserts the locale list and the per-locale table of one app, '
+     'and the four bank apps carry four different copies (b2a8b43, 90e420b, 8099fcb, '
+     '08a1b24). Divergence here is the design, not drift'),
+    ('test/copy_consistency_test.dart',
+     'shared in shape but now divergent: three bank apps carry a5a504f and '
+     'securityplusprep carries c2af905. Local until someone decides which copy is '
+     'right, because reconciling by hand is how a rule becomes ten rules'),
+    ('test/answer_length_test.dart',
+     'shared in shape, present in three of the four bank apps at 1e13a6b and absent '
+     'from securityplusprep. Local until the missing app decides whether the '
+     'assertion applies to it'),
     ('test/walker_app_cases_test.dart',
      'cases for observables that exist only in that app: learnarabic asserts its quiz '
      'counter, which no other repo has. The shared walker_stack_test.dart carries only '
@@ -143,9 +160,28 @@ def main(argv=None):
     ap.add_argument('--path', help='for resolve: the file you mean, by canonical path or '
                                   'by name')
     ap.add_argument('--canonical', default=ROOT, help='path to the canonical copies')
+    ap.add_argument('--only', help='restrict check/sync/drift to one file, by canonical '
+                                  'path, repo path or basename. This is how a repo that '
+                                  'does not consume the whole gate set gets one gate: a '
+                                  'narrow sync, not an adoption of release_gate.py and '
+                                  'the CI leg that goes with it')
     ap.add_argument('--require-pin', action='store_true',
                     help='fail when the repo has no readable pin (the Gates leg uses this)')
     a = ap.parse_args(argv)
+
+    # --only narrows the file list for this run. It is deliberately a reassignment of
+    # the module-level FILES rather than a parameter threaded through every mode: the
+    # three modes already read FILES, and a second path would let one of them answer
+    # about a file the other wrote.
+    if getattr(a, 'only', None):
+        want = a.only.strip().lstrip('./')
+        keep = [(c, r) for c, r in FILES
+                if want in (c, r) or os.path.basename(c) == os.path.basename(want)]
+        if not keep:
+            print('--only matched no distributed file: %s. Distributed files are: %s'
+                  % (a.only, ', '.join(sorted(c for c, _ in FILES))), file=sys.stderr)
+            return 2
+        globals()['FILES'] = keep
 
     if a.mode == 'resolve':
         # The question this answers, before a write rather than after a revert: which
