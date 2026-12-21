@@ -43,6 +43,12 @@ FILES = [
     # gained two writer assertions and a gap skip the other nine do not have.
     ('tools/verify_shots.sh', 'tool/verify_shots.sh'),
     ('tools/dart/walker_stack_test.dart', 'test/walker_stack_test.dart'),
+    # The Arabic explanation gate. These apps render
+    # `map[question.id] ?? question.explanation`, so a question with no entry in
+    # assets/questions/i18n/ar.json shows the English explanation inside an Arabic
+    # screen and says nothing about it. 131 questions were in that state in one app
+    # and 60 in another before anyone noticed, because nothing failed.
+    ('tools/dart/arabic_explanations_test.dart', 'test/arabic_explanations_test.dart'),
 ]
 
 PIN = 'tool/exam-gates-pin.txt'
