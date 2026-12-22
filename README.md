@@ -77,6 +77,16 @@ finds after the failure, not before.
   quiz scrolls the Next button into view when an answer is picked, and
   `test/quiz_scroll_test.dart` holds that on a 360x560 screen. Trimming the text is
   a consistency choice, never the fix for a layout that cannot scroll.
+- **The 45% rule is per locale, not per item.** Length is a property of a
+  translation, so the English answer can be short enough while the Arabic answer
+  is the unique longest. Measure each locale before running the suite, not after:
+  hazmatbasics passed English and failed Arabic on the same twelve items.
+- **Never decide which table you are in by reading the text.** The filler items'
+  options were bare numbers, which belong to no language, so a rule of "does this
+  line contain Arabic" answered a question about content when the real question
+  was position. Decide by the table's line range. This is the same failure as two
+  tables sharing an indent and being edited as one: the shape tells you nothing
+  about which of two lookalikes you are holding.
 
 ## Three rules this repository now carries
 
