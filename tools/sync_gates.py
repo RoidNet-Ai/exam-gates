@@ -49,6 +49,10 @@ FILES = [
     # screen and says nothing about it. 131 questions were in that state in one app
     # and 60 in another before anyone noticed, because nothing failed.
     ('tools/dart/arabic_explanations_test.dart', 'test/arabic_explanations_test.dart'),
+    # Not in FILES yet, on purpose. tools/dart/arabic_bidi_pair_test.dart is the
+    # canonical copy, but registering it here prints MISSING for every repo that
+    # has not been given it, so it joins FILES only in the window where every repo
+    # is synced. Until then it is copied into an app by hand.
 ]
 
 PIN = 'tool/exam-gates-pin.txt'

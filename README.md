@@ -26,6 +26,16 @@ with no shared source is one rule per repo that happens to agree today. This is 
   `test/walker_app_cases_test.dart` is the first entry, because its quiz counter is an
   observable no other app has.
 
+- `tools/dart/arabic_bidi_pair_test.dart` - the Arabic bidi-pair gate: it reads an
+  app's `lib/` and fails on a number-slash-number pair that carries whitespace and is
+  not wrapped in FSI...PDI. A spaced slash is a neutral run, so inside an Arabic line
+  the paragraph direction swaps the two numbers ("50 / 60" reads as 60 over 50). The
+  fix is to isolate the pair (U+2066 ... U+2069, written as escapes because a literal
+  code point trips `text_direction_code_point_in_literal`), never to swap the numbers,
+  which would break the meaning for every LTR consumer. Unspaced pairs and dates stay
+  one run and are left alone. Not in `FILES` yet: it is copied into an app by hand
+  until every repo carries it, so the check leg does not go red for a missing file.
+
 ## Rules
 
 - No app repo edits its own copy. A change lands here first, then in the repos through
