@@ -49,6 +49,35 @@ with no shared source is one rule per repo that happens to agree today. This is 
   until that repo is synced. Land the canonical file and the syncs in the same window, or
   the leg goes red on a repo for a file it has never been given.
 
+## Rules for anyone writing items
+
+Learned the hard way in bloodbornebasics while replacing twelve filler items.
+Each of these is enforced by a test in the app that carries the bank, and each is
+written here because a rule that lives only in a test is a rule the next writer
+finds after the failure, not before.
+
+- **The answer key is zero-based.** `quizCorrect[i]` is the key for `q$i`, so the
+  first item is `q0` and the last is `q39`; `quiz_tab.dart` builds the keys as
+  `q${i}` with `i` from 0. An item written against one-based keys sits one slot
+  off, and every option looks plausible, so only the balance test catches it. A
+  test that counts questions does not.
+- **No more than 45% of items may have the correct answer as the unique longest
+  option.** `test/repair_test.dart` measures this. The reason is the anti-pattern
+  it blocks: when the right answer is always the longest, the length gives the
+  answer away and the item stops measuring the subject. Write distractors that are
+  at least as long as the answer, or keep the answer short.
+- **A citation names the paragraph that says the thing.** A compliance item that
+  cites the wrong subparagraph teaches the learner to trust a reference that does
+  not hold, which is worse than no citation. Check the subparagraph against the
+  published text, not against memory: in 1910.1030 the declination statement is
+  `(f)(2)(iv)`, while `(f)(2)(ii)` is about prescreening, and the sharps container
+  properties are `(d)(4)(iii)(A)(1)`, not `(d)(2)(viii)(A)`.
+- **Long content must not push the only way forward off the screen.** An
+  explanation is legitimate at any length, so the screen has to survive it: the
+  quiz scrolls the Next button into view when an answer is picked, and
+  `test/quiz_scroll_test.dart` holds that on a 360x560 screen. Trimming the text is
+  a consistency choice, never the fix for a layout that cannot scroll.
+
 ## Three rules this repository now carries
 
 Each cost a capture run to learn, and all three were per-repo copies before they landed
