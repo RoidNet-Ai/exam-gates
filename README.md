@@ -35,6 +35,9 @@ with no shared source is one rule per repo that happens to agree today. This is 
   which would break the meaning for every LTR consumer. Unspaced pairs and dates stay
   one run and are left alone. Not in `FILES` yet: it is copied into an app by hand
   until every repo carries it, so the check leg does not go red for a missing file.
+  It joins `FILES` on the next full fleet sync. Eleven exam apps carry it today
+  (aclsprep, agniveerprep, aofprep, cleprep, cmaprep, collegeplacementprep, dgsprep,
+  eaprep, ietheoryprep, korkortprep, letprep).
 
 ## Rules
 
