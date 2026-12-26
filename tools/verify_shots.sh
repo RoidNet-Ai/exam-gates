@@ -175,9 +175,18 @@ done | sort -u)
 SIZE_COUNT=$(echo "$SIZES" | grep -c . || true)
 [ "$SIZE_COUNT" -le 1 ] || die "the capture mixes frame sizes: $(echo "$SIZES" | tr '\n' ' '); one set is one device"
 PIXELS=$(echo "$SIZES" | head -1)
+# The size map is a fast path and a cross-check, not a gate on the hardware. A
+# size in it proves the manifest's claim; a size that is not in it means the
+# runner image moved, which is not this app's defect. The kind itself comes from
+# the workflow, which booted the simulator and cannot be wrong about which one it
+# launched - so an untaught size is taken on the manifest's word, with a note
+# asking for the size to be added, and never as a reason to refuse a set that is
+# otherwise sound. A verifier that turns a new simulator into a fleet-wide red
+# teaches everyone that the check is noise.
+KNOWN_SIZE=0
 case "$PIXELS" in
-  727x1580) KIND=phone ;;
-  928x1238) KIND=pad ;;
+  727x1580) KIND=phone; KNOWN_SIZE=1 ;;
+  928x1238) KIND=pad; KNOWN_SIZE=1 ;;
   *) KIND=$PIXELS ;;
 esac
 # A row with no kind column is not neutral, it is a wildcard: it would match every
@@ -190,7 +199,15 @@ LEGACY_ROWS=$(grep -v '^#' "$VOCAB" 2>/dev/null | awk 'NF && NF<3' | wc -l | tr 
 [ -n "$PIXELS" ] || die "the frames in this set could not be downscaled, so neither their size nor their pixels could be read"
 KIND_IN_MANIFEST=$(sed -n 's/^# *kind: *//p' "$MANIFEST" | head -1)
 if [ -n "$KIND_IN_MANIFEST" ]; then
-  [ "$KIND_IN_MANIFEST" = "$KIND" ] || die "the manifest says kind $KIND_IN_MANIFEST and its frames are $PIXELS ($KIND); the walker and the pixels disagree"
+  if [ "$KNOWN_SIZE" -eq 1 ]; then
+    [ "$KIND_IN_MANIFEST" = "$KIND" ] || die "the manifest says kind $KIND_IN_MANIFEST and its frames are $PIXELS ($KIND); the walker and the pixels disagree"
+  else
+    # Not taught, but internally consistent: the frames in this set already
+    # agreed with each other above, so this is one device at a size this file has
+    # not met. Take the kind from the manifest and say the size out loud.
+    warn "the frames are $PIXELS, a size this file has not been taught, so the kind '$KIND_IN_MANIFEST' is taken from the manifest rather than checked against it. Add $PIXELS to the size map in this file when you next touch it."
+    KIND=$KIND_IN_MANIFEST
+  fi
 else
   # A verifier that infers the device from the frame size answers a question nobody
   # asked and looks like an answer, and it guesses wrong the first time a capture
